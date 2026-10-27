@@ -72,7 +72,7 @@ interface PlayerState {
 }
 
 const ASPECT_ORDER: AspectRatioMode[] = ['FIT', 'FILL', 'STRETCH', '16:9', '4:3'];
-const DECODER_ORDER: DecoderMode[] = ['HW+', 'HW', 'SW'];
+const DECODER_ORDER: DecoderMode[] = ['AUTO', 'HW', 'SW'];
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   activeVideo: null,
@@ -88,7 +88,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   volumeBoost: 1.0,
   isMuted: false,
   brightness: 0.75,
-  decoderMode: 'HW+',
+  decoderMode: 'AUTO',
   aspectRatio: 'FIT',
   zoomScale: 1.0,
   abRepeat: { enabled: false, pointAMs: null, pointBMs: null },
@@ -98,7 +98,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   subtitleFontSize: 18,
   audioOffsetMs: 0,
   activeEqPresetId: 'flat',
-  eqBands: [0, 0, 0, 0, 0],
+  eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   sleepTimerRemainingSec: null,
   isBackgroundAudioEnabled: false,
 

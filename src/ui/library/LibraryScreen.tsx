@@ -16,9 +16,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { usePlayerStore } from '../../store/usePlayerStore';
 import { StorageService } from '../../services/storage.service';
-import { GlassPanel } from '../common/GlassPanel';
+import { SurfaceCard } from '../common/SurfaceCard';
 import { PermissionGate } from './PermissionGate';
-import { THEME } from '../../core/constants/theme';
+import { LIGHT_THEME as THEME } from '../../core/constants/lightTheme';
 import { formatDurationMs } from '../../engine/gesture.math';
 import { SortField, VideoFolder, VideoItem } from '../../core/types';
 import { validateStreamUrl } from '../../core/errors/safeError';
@@ -195,10 +195,10 @@ export const LibraryScreen: React.FC = () => {
         onPress={() => handleOpenVideo(targetVideo, allVideos)}
         style={styles.resumeBannerWrapper}
       >
-        <GlassPanel style={styles.resumeBanner} activeBorder>
+        <SurfaceCard style={styles.resumeBanner} activeBorder>
           <View style={styles.resumeRow}>
             <View style={styles.resumePlayBadge}>
-              <Ionicons name="play" size={18} color={THEME.colors.textPrimary} />
+              <Ionicons name="play" size={18} color="#FFFFFF" />
             </View>
             <View style={styles.resumeInfo}>
               <Text style={styles.resumeTag}>CONTINUE WATCHING • {progressPct}%</Text>
@@ -211,7 +211,7 @@ export const LibraryScreen: React.FC = () => {
             </View>
             <Ionicons name="chevron-forward" size={20} color={THEME.colors.accentCyan} />
           </View>
-        </GlassPanel>
+        </SurfaceCard>
       </TouchableOpacity>
     );
   };
@@ -222,7 +222,7 @@ export const LibraryScreen: React.FC = () => {
       onPress={() => selectFolder(item.id)}
       style={styles.cardTouch}
     >
-      <GlassPanel style={styles.folderCard}>
+      <SurfaceCard style={styles.folderCard}>
         <View style={styles.folderIconBox}>
           <Ionicons name="folder" size={28} color={THEME.colors.accentElectric} />
           <View style={styles.folderCountBadge}>
@@ -239,7 +239,7 @@ export const LibraryScreen: React.FC = () => {
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={THEME.colors.textMuted} />
-      </GlassPanel>
+      </SurfaceCard>
     </TouchableOpacity>
   );
 
@@ -257,7 +257,7 @@ export const LibraryScreen: React.FC = () => {
         onPress={() => handleOpenVideo(item, displayedVideos)}
         style={styles.cardTouch}
       >
-        <GlassPanel style={styles.videoCard}>
+        <SurfaceCard style={styles.videoCard}>
           <View style={styles.videoThumbBox}>
             <Ionicons name="film-outline" size={24} color={THEME.colors.accentCyan} />
             <Text style={styles.durationChip}>{formatDurationMs(item.duration)}</Text>
@@ -296,7 +296,7 @@ export const LibraryScreen: React.FC = () => {
           </View>
 
           <Ionicons name="play-circle-outline" size={26} color={THEME.colors.accentElectric} />
-        </GlassPanel>
+        </SurfaceCard>
       </TouchableOpacity>
     );
   };
@@ -385,7 +385,7 @@ export const LibraryScreen: React.FC = () => {
 
       {viewMode === 'streams' ? (
         <View style={styles.streamContainer}>
-          <GlassPanel style={styles.streamPanel} heavy>
+          <SurfaceCard style={styles.streamPanel} heavy>
             <Text style={styles.streamHeader}>Open Network Stream</Text>
             <Text style={styles.streamSub}>
               Enter direct HTTP, HTTPS, HLS (.m3u8), or RTSP media stream URL.
@@ -416,10 +416,10 @@ export const LibraryScreen: React.FC = () => {
               activeOpacity={0.85}
               onPress={() => handleLaunchStream(streamInput)}
             >
-              <Ionicons name="play" size={18} color={THEME.colors.textPrimary} />
+              <Ionicons name="play" size={18} color="#FFFFFF" />
               <Text style={styles.streamPlayBtnText}>Launch Stream</Text>
             </TouchableOpacity>
-          </GlassPanel>
+          </SurfaceCard>
 
           <Text style={styles.sectionLabel}>QUICK TEST STREAMS</Text>
           {SAMPLE_STREAMS.map((sample) => (
@@ -428,7 +428,7 @@ export const LibraryScreen: React.FC = () => {
               style={styles.cardTouch}
               onPress={() => handleLaunchStream(sample.url, sample.title)}
             >
-              <GlassPanel style={styles.sampleCard}>
+              <SurfaceCard style={styles.sampleCard}>
                 <Ionicons name="radio-outline" size={20} color={THEME.colors.accentElectric} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sampleTitle}>{sample.title}</Text>
@@ -437,7 +437,7 @@ export const LibraryScreen: React.FC = () => {
                   </Text>
                 </View>
                 <Ionicons name="play-circle" size={24} color={THEME.colors.accentCyan} />
-              </GlassPanel>
+              </SurfaceCard>
             </TouchableOpacity>
           ))}
 
@@ -452,12 +452,12 @@ export const LibraryScreen: React.FC = () => {
                     style={styles.cardTouch}
                     onPress={() => handleLaunchStream(item)}
                   >
-                    <GlassPanel style={styles.sampleCard}>
+                    <SurfaceCard style={styles.sampleCard}>
                       <Ionicons name="time-outline" size={18} color={THEME.colors.textSecondary} />
                       <Text style={styles.sampleUrl} numberOfLines={1}>
                         {item}
                       </Text>
-                    </GlassPanel>
+                    </SurfaceCard>
                   </TouchableOpacity>
                 )}
               />
@@ -570,7 +570,7 @@ export const LibraryScreen: React.FC = () => {
         onRequestClose={() => setIsSettingsOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <GlassPanel style={styles.settingsSheet} intensity={55} heavy activeBorder>
+          <SurfaceCard style={styles.settingsSheet} intensity={55} heavy activeBorder>
             <View style={styles.settingsHeader}>
               <View style={styles.brandRow}>
                 <Ionicons name="settings-outline" size={20} color={THEME.colors.accentCyan} />
@@ -587,7 +587,7 @@ export const LibraryScreen: React.FC = () => {
             <TouchableOpacity style={styles.prefRow} onPress={cycleDecoderMode}>
               <View>
                 <Text style={styles.prefLabel}>Default Hardware Decoder</Text>
-                <Text style={styles.prefSub}>Switch between HW+, HW, and Software decoding</Text>
+                <Text style={styles.prefSub}>Switch between automatic, hardware, and software decoding</Text>
               </View>
               <View style={styles.prefBadge}>
                 <Text style={styles.prefBadgeText}>{decoderMode}</Text>
@@ -641,7 +641,7 @@ export const LibraryScreen: React.FC = () => {
                 github.com/JoeBuildsThings/chrono-video-player
               </Text>
             </TouchableOpacity>
-          </GlassPanel>
+          </SurfaceCard>
         </View>
       </Modal>
     </SafeAreaView>
@@ -851,7 +851,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: THEME.radius.md,
-    backgroundColor: 'rgba(14, 165, 233, 0.12)',
+    backgroundColor: 'rgba(37, 99, 235, 0.08)',
     borderWidth: 1,
     borderColor: THEME.colors.borderSpecular,
     justifyContent: 'center',
@@ -871,7 +871,7 @@ const styles = StyleSheet.create({
   folderCountText: {
     fontSize: 10,
     fontWeight: '800',
-    color: THEME.colors.textPrimary,
+    color: '#FFFFFF',
   },
   folderMeta: {
     flex: 1,
@@ -896,7 +896,7 @@ const styles = StyleSheet.create({
     width: 78,
     height: 54,
     borderRadius: THEME.radius.sm,
-    backgroundColor: '#050C1E',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: THEME.colors.borderSpecular,
     justifyContent: 'center',
@@ -907,12 +907,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 4,
     right: 4,
-    backgroundColor: 'rgba(4, 8, 18, 0.85)',
+    backgroundColor: 'rgba(17, 24, 39, 0.86)',
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 4,
     fontSize: 9,
-    color: THEME.colors.textPrimary,
+    color: '#FFFFFF',
     fontFamily: THEME.typography.monoFamily,
   },
   thumbProgressTrack: {
@@ -921,7 +921,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 3,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: 'rgba(37, 99, 235, 0.12)',
   },
   thumbProgressFill: {
     height: '100%',
@@ -945,7 +945,7 @@ const styles = StyleSheet.create({
   newBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: THEME.colors.accentCyan,
+    color: '#FFFFFF',
   },
   videoTitle: {
     flex: 1,
@@ -962,7 +962,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: THEME.colors.accentCyan,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    backgroundColor: 'rgba(37, 99, 235, 0.08)',
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
@@ -1032,7 +1032,7 @@ const styles = StyleSheet.create({
   streamInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(4, 8, 18, 0.75)',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: THEME.colors.borderSpecular,
     borderRadius: THEME.radius.md,
@@ -1064,7 +1064,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.accentCyan,
   },
   streamPlayBtnText: {
-    color: THEME.colors.textPrimary,
+    color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 14,
   },
@@ -1131,7 +1131,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: THEME.spacing.md,
     borderRadius: THEME.radius.md,
-    backgroundColor: 'rgba(4, 8, 18, 0.6)',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: THEME.colors.borderSubtle,
   },
@@ -1154,7 +1154,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.accentCyan,
   },
   prefBadgeText: {
-    color: THEME.colors.textPrimary,
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
   },

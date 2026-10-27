@@ -6,7 +6,7 @@ import { useLibraryStore } from './src/store/useLibraryStore';
 import { usePlayerStore } from './src/store/usePlayerStore';
 import { LibraryScreen } from './src/ui/library/LibraryScreen';
 import { VideoPlayerScreen } from './src/ui/player/VideoPlayerScreen';
-import { THEME } from './src/core/constants/theme';
+import { LIGHT_THEME as THEME } from './src/core/constants/lightTheme';
 
 export default function App() {
   const initializeLibrary = useLibraryStore((s) => s.initializeLibrary);
@@ -19,7 +19,7 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar style="light" hidden={Boolean(activeVideo && !isMinimized)} />
+      <StatusBar style={activeVideo && !isMinimized ? "light" : "dark"} hidden={Boolean(activeVideo && !isMinimized)} />
       <View style={styles.root}>
         <LibraryScreen />
         {activeVideo && <VideoPlayerScreen />}

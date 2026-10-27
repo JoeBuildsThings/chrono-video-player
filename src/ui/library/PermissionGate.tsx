@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { GlassPanel } from '../common/GlassPanel';
-import { THEME } from '../../core/constants/theme';
+import { SurfaceCard } from '../common/SurfaceCard';
+import { LIGHT_THEME as THEME } from '../../core/constants/lightTheme';
 import { PermissionStatusType } from '../../core/types';
 
 interface PermissionGateProps {
@@ -22,7 +22,7 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
 
   return (
     <View style={styles.container}>
-      <GlassPanel style={styles.card} intensity={45} heavy>
+      <SurfaceCard style={styles.card} intensity={45} heavy>
         <View style={styles.iconCircle}>
           <Ionicons name="folder-open-outline" size={38} color={THEME.colors.accentCyan} />
         </View>
@@ -59,7 +59,7 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
             activeOpacity={0.85}
             onPress={onRequestPermission}
           >
-            <Ionicons name="lock-open-outline" size={18} color={THEME.colors.textPrimary} />
+            <Ionicons name="lock-open-outline" size={18} color="#FFFFFF" />
             <Text style={styles.primaryButtonText}>Grant Media Access</Text>
           </TouchableOpacity>
         )}
@@ -86,7 +86,7 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
             <Text style={styles.secondaryButtonText}>Network Stream</Text>
           </TouchableOpacity>
         </View>
-      </GlassPanel>
+      </SurfaceCard>
     </View>
   );
 };
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   featureList: {
     gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.xl,
-    backgroundColor: 'rgba(4, 8, 18, 0.55)',
+    backgroundColor: '#F6F8FC',
     padding: THEME.spacing.md,
     borderRadius: THEME.radius.md,
     borderWidth: 1,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.accentCyan,
   },
   primaryButtonText: {
-    color: THEME.colors.textPrimary,
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },

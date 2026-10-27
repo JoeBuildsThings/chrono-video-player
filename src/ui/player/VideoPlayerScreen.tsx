@@ -9,7 +9,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Audio, ResizeMode, Video, AVPlaybackStatus } from 'expo-av';
+import VLCPlayer, { VLCHardwareDecoder } from '@lunarr/vlc-player';
+import type { VLCPlayerRef, VLCPlayerTracks, VLCProgressEvent, VLCStateChangeEvent, VLCResizeMode } from '@lunarr/vlc-player';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,7 +31,11 @@ import { THEME } from '../../core/constants/theme';
 export const VideoPlayerScreen: React.FC = () => {
   useKeepAwake();
 
-  const videoRef = useRef<Video | null>(null);
+  const videoRef = useRef<VLCPlayerRef | null>(null);
+  const [nativeTracks, setNativeTracks] = useState<VLCPlayerTracks | null>(null);
+  const nativeSubtitleTrackRef = useRef<number>(-2);
+  const lastAbSeekAtRef = useRef(0);
+  const lastProgressSavedAtRef = useRef(0);
   const [dimensions, setDimensions] = useState<ScaledSize>(() => Dimensions.get('window'));
   const [isLabOpen, setIsLabOpen] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
@@ -73,6 +78,7 @@ export const VideoPlayerScreen: React.FC = () => {
     activeSubtitleId,
     subtitleOffsetMs,
     subtitleFontSize,
+    audioOffsetMs,
     sleepTimerRemainingSec,
     isBackgroundAudioEnabled,
     minimizePlayer,
@@ -84,6 +90,7 @@ export const VideoPlayerScreen: React.FC = () => {
     setPlaybackSpeed,
     setVolumeBoost,
     toggleMute,
+    selectSubtitleTrack,
     setBrightness,
     cycleDecoderMode,
     cycleAspectRatio,
@@ -114,19 +121,11 @@ export const VideoPlayerScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: isBackgroundAudioEnabled,
-      shouldDuckAndroid: true,
-    }).catch(() => {});
-  }, [isBackgroundAudioEnabled]);
-
-  useEffect(() => {
     if (sleepTimerRemainingSec === null) return;
     const timer = setInterval(() => {
       const expired = tickSleepTimer();
       if (expired && videoRef.current) {
-        videoRef.current.pauseAsync().catch(() => {});
+        videoRef.current.pause();
       }
     }, 1000);
     return () => clearInterval(timer);
@@ -144,7 +143,7 @@ export const VideoPlayerScreen: React.FC = () => {
     const clamped = Math.max(0, Math.min(durationMs || targetMs, targetMs));
     setPlaybackStatus({ positionMs: clamped });
     try {
-      await videoRef.current.setPositionAsync(clamped);
+      videoRef.current.seek(clamped / 1000);
     } catch {
       return;
     }
@@ -154,9 +153,9 @@ export const VideoPlayerScreen: React.FC = () => {
     if (!videoRef.current) return;
     try {
       if (isPlaying) {
-        await videoRef.current.pauseAsync();
+        videoRef.current.pause();
       } else {
-        await videoRef.current.playAsync();
+        videoRef.current.play();
       }
     } catch {
       return;
@@ -184,7 +183,7 @@ export const VideoPlayerScreen: React.FC = () => {
         updatedAt: Date.now(),
         playbackSpeed,
         subtitleOffsetMs,
-        audioOffsetMs: 0,
+        audioOffsetMs,
       });
     }
   };
@@ -202,16 +201,23 @@ export const VideoPlayerScreen: React.FC = () => {
     closePlayer();
   };
 
-  const onPlaybackStatusUpdate = (status: AVPlaybackStatus) => {
-    if (!status.isLoaded) {
-      if (status.error) {
-        setPlaybackError(`Decoder (${decoderMode}) Error: ${status.error}`);
-      }
-      return;
+  const onVlcLoad = (event: VLCProgressEvent) => {
+    const totalDur = Math.max(0, Math.round(event.duration * 1000));
+    const resumeMs = positionMs;
+    setPlaybackStatus({ durationMs: totalDur, isBuffering: false });
+
+    if (resumeMs > 1000 && (totalDur === 0 || resumeMs < totalDur - 5000)) {
+      videoRef.current?.seek(resumeMs / 1000);
+    } else if (resumeMs > 0) {
+      setPlaybackStatus({ positionMs: 0 });
     }
 
-    const currentPos = status.positionMillis || 0;
-    const totalDur = status.durationMillis || activeVideo?.duration || 0;
+    videoRef.current?.getTracks();
+  };
+
+  const onVlcProgress = (event: VLCProgressEvent) => {
+    const currentPos = Math.max(0, Math.round(event.currentTime * 1000));
+    const totalDur = Math.max(0, Math.round(event.duration * 1000)) || durationMs;
 
     if (
       abRepeat.enabled &&
@@ -219,24 +225,95 @@ export const VideoPlayerScreen: React.FC = () => {
       abRepeat.pointBMs !== null &&
       currentPos >= abRepeat.pointBMs
     ) {
-      videoRef.current?.setPositionAsync(abRepeat.pointAMs).catch(() => {});
+      if (Date.now() - lastAbSeekAtRef.current > 500) {
+        lastAbSeekAtRef.current = Date.now();
+        videoRef.current?.seek(abRepeat.pointAMs / 1000);
+        setPlaybackStatus({ positionMs: abRepeat.pointAMs, durationMs: totalDur });
+      }
       return;
     }
 
-    setPlaybackStatus({
-      isPlaying: status.isPlaying,
-      positionMs: currentPos,
-      durationMs: totalDur,
-      isBuffering: status.isBuffering,
-    });
+    setPlaybackStatus({ positionMs: currentPos, durationMs: totalDur });
 
-    if (status.didJustFinish) {
-      const next = playNextInQueue();
-      if (!next) {
-        setPlaybackStatus({ isPlaying: false });
-      }
+    if (activeVideo && currentPos > 1000 && Date.now() - lastProgressSavedAtRef.current >= 5000) {
+      lastProgressSavedAtRef.current = Date.now();
+      void recordPlaybackProgress({
+        videoId: activeVideo.id,
+        uri: activeVideo.uri,
+        title: activeVideo.title,
+        lastPositionMs: currentPos,
+        durationMs: totalDur || activeVideo.duration,
+        updatedAt: Date.now(),
+        playbackSpeed,
+        subtitleOffsetMs,
+        audioOffsetMs,
+      });
     }
   };
+
+  const onVlcEnd = (_event?: VLCStateChangeEvent) => {
+    const next = playNextInQueue();
+    if (!next) {
+      setPlaybackStatus({ isPlaying: false, isBuffering: false, positionMs: durationMs });
+      void saveCurrentProgress();
+    }
+  };
+
+  const onVlcError = (event: VLCStateChangeEvent) => {
+    const reason = event?.type ? String(event.type) : 'unknown error';
+    setPlaybackError('VLC could not play this media (' + reason + '). Try another file or stream.');
+    setPlaybackStatus({ isBuffering: false, isPlaying: false });
+  };
+
+  const onVlcTracks = (tracks: VLCPlayerTracks) => {
+    setNativeTracks(tracks);
+    if (activeSubtitleId !== null) {
+      if (tracks.subtitleIndex >= 0) nativeSubtitleTrackRef.current = tracks.subtitleIndex;
+      videoRef.current?.selectSubtitleTrack(-1);
+    } else {
+      nativeSubtitleTrackRef.current = tracks.subtitleIndex;
+    }
+  };
+
+  const handleSelectNativeSubtitle = (trackId: number) => {
+    nativeSubtitleTrackRef.current = trackId;
+    selectSubtitleTrack(null);
+    videoRef.current?.selectSubtitleTrack(trackId);
+  };
+
+  useEffect(() => {
+    if (activeSubtitleId !== null) {
+      videoRef.current?.selectSubtitleTrack(-1);
+    } else if (nativeSubtitleTrackRef.current !== -2) {
+      videoRef.current?.selectSubtitleTrack(nativeSubtitleTrackRef.current);
+    }
+  }, [activeSubtitleId]);
+
+  const nowPlayingMetadata = useMemo(() => {
+    if (!activeVideo) return undefined;
+    return { title: activeVideo.title, album: 'Chrono Player' };
+  }, [activeVideo?.title]);
+
+  const vlcSource = useMemo(() => {
+    if (!activeVideo) return undefined;
+    const hwDecoderEnabled =
+      decoderMode === 'SW'
+        ? VLCHardwareDecoder.Disabled
+        : decoderMode === 'HW'
+        ? VLCHardwareDecoder.Full
+        : VLCHardwareDecoder.Automatic;
+
+    return {
+      uri: activeVideo.uri,
+      isNetwork: Boolean(activeVideo.isNetworkStream),
+      hwDecoderEnabled,
+      mediaOptions: [
+        ':audio-time-stretch',
+        ':subsdec-encoding=UTF-8',
+        ...(activeVideo.isNetworkStream ? [':network-caching=3000'] : []),
+      ],
+    };
+  }, [activeVideo?.uri, activeVideo?.isNetworkStream, decoderMode]);
 
   const panGesture = Gesture.Pan()
     .runOnJS(true)
@@ -389,12 +466,12 @@ export const VideoPlayerScreen: React.FC = () => {
 
   if (!activeVideo) return null;
 
-  const resizeModeMap: Record<string, ResizeMode> = {
-    FIT: ResizeMode.CONTAIN,
-    FILL: ResizeMode.COVER,
-    STRETCH: ResizeMode.STRETCH,
-    '16:9': ResizeMode.CONTAIN,
-    '4:3': ResizeMode.CONTAIN,
+  const resizeModeMap: Record<string, VLCResizeMode> = {
+    FIT: 'contain',
+    FILL: 'cover',
+    STRETCH: 'stretch',
+    '16:9': 'contain',
+    '4:3': 'contain',
   };
 
   const progressRatio = durationMs > 0 ? Math.min(1, Math.max(0, positionMs / durationMs)) : 0;
@@ -408,19 +485,30 @@ export const VideoPlayerScreen: React.FC = () => {
             activeOpacity={0.9}
             onPress={expandPlayer}
           >
-            <Video
+            <VLCPlayer
               ref={videoRef}
-              source={{ uri: activeVideo.uri }}
+              source={vlcSource}
               style={styles.videoElement}
-              resizeMode={ResizeMode.COVER}
-              shouldPlay={isPlaying}
+              resizeMode="cover"
+              autoplay={isPlaying}
+              paused={!isPlaying}
               rate={playbackSpeed}
-              shouldCorrectPitch={true}
-              volume={isMuted ? 0 : Math.min(1.0, volumeBoost)}
-              isMuted={isMuted}
-              positionMillis={positionMs}
-              progressUpdateIntervalMillis={500}
-              onPlaybackStatusUpdate={onPlaybackStatusUpdate}
+              volume={Math.round(Math.max(0, Math.min(2, volumeBoost)) * 100)}
+              muted={isMuted}
+              continueAudioInBackground={isBackgroundAudioEnabled}
+              showNowPlaying
+              nowPlayingMetadata={nowPlayingMetadata}
+              progressUpdateInterval={500}
+              onLoad={onVlcLoad}
+              onProgress={onVlcProgress}
+              onPlaying={() => setPlaybackStatus({ isPlaying: true, isBuffering: false })}
+              onPaused={() => setPlaybackStatus({ isPlaying: false, isBuffering: false })}
+              onBuffer={() => setPlaybackStatus({ isBuffering: true })}
+              onEnd={onVlcEnd}
+              onRequestNext={() => { playNextInQueue(); }}
+              onRequestPrevious={() => { playPrevInQueue(); }}
+              onError={onVlcError}
+              onTracks={onVlcTracks}
             />
             <View style={styles.miniExpandBadge}>
               <Ionicons name="expand-outline" size={12} color={THEME.colors.textPrimary} />
@@ -469,20 +557,32 @@ export const VideoPlayerScreen: React.FC = () => {
               },
             ]}
           >
-            <Video
+            <VLCPlayer
               ref={videoRef}
-              source={{ uri: activeVideo.uri }}
+              source={vlcSource}
               style={styles.videoElement}
-              resizeMode={resizeModeMap[aspectRatio] || ResizeMode.CONTAIN}
-              shouldPlay={isPlaying}
+              resizeMode={resizeModeMap[aspectRatio] || 'contain'}
+              autoAspectRatio={aspectRatio === 'FIT'}
+              videoAspectRatio={aspectRatio === '16:9' || aspectRatio === '4:3' ? aspectRatio : undefined}
+              autoplay={isPlaying}
+              paused={!isPlaying}
               rate={playbackSpeed}
-              shouldCorrectPitch={true}
-              volume={isMuted ? 0 : Math.min(1.0, volumeBoost)}
-              isMuted={isMuted}
-              positionMillis={positionMs}
-              progressUpdateIntervalMillis={250}
-              onPlaybackStatusUpdate={onPlaybackStatusUpdate}
-              onError={(err) => setPlaybackError(err)}
+              volume={Math.round(Math.max(0, Math.min(2, volumeBoost)) * 100)}
+              muted={isMuted}
+              continueAudioInBackground={isBackgroundAudioEnabled}
+              showNowPlaying
+              nowPlayingMetadata={nowPlayingMetadata}
+              progressUpdateInterval={250}
+              onLoad={onVlcLoad}
+              onProgress={onVlcProgress}
+              onPlaying={() => setPlaybackStatus({ isPlaying: true, isBuffering: false })}
+              onPaused={() => setPlaybackStatus({ isPlaying: false, isBuffering: false })}
+              onBuffer={() => setPlaybackStatus({ isBuffering: true })}
+              onEnd={onVlcEnd}
+              onRequestNext={() => { playNextInQueue(); }}
+              onRequestPrevious={() => { playPrevInQueue(); }}
+              onError={onVlcError}
+              onTracks={onVlcTracks}
             />
           </View>
 
@@ -764,7 +864,13 @@ export const VideoPlayerScreen: React.FC = () => {
         </View>
       )}
 
-      <VlcControlModal visible={isLabOpen} onClose={() => setIsLabOpen(false)} />
+      <VlcControlModal
+        visible={isLabOpen}
+        onClose={() => setIsLabOpen(false)}
+        playerRef={videoRef}
+        nativeTracks={nativeTracks}
+        onSelectNativeSubtitle={handleSelectNativeSubtitle}
+      />
     </View>
   );
 };

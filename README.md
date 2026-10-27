@@ -1,70 +1,66 @@
 # Chrono Player
 
-An Android video player that puts brightness, volume and seeking under your thumb.
+A mobile-first video player that combines LibVLC playback with MX-style swipe controls and a clean, light media library.
 
 ![Build](https://github.com/JoeBuildsThings/chrono-video-player/actions/workflows/build-apk.yml/badge.svg)
 
-Open videos from your phone or from a stream link, pick up exactly where you stopped, and load your own subtitles with timing you can adjust on the spot. No account, no ads, no tracking.
+Open videos from your phone or a stream link, resume where you left off, load external SRT/VTT subtitles, select embedded audio/subtitle tracks, and adjust playback without leaving the player. No account, ads, or analytics.
 
-**[Download the latest APK and start watching](https://github.com/JoeBuildsThings/chrono-video-player/releases/latest)**
+[Download the latest APK](https://github.com/JoeBuildsThings/chrono-video-player/releases/latest)
+
+## Playback
+
+Chrono uses the native LibVLC engine through @lunarr/vlc-player, rather than Expo's basic video backend. LibVLC gives Chrono broad media/container/codec and network-stream support while keeping native decoding, track selection, and playback controls.
 
 ## Control playback with your thumb
 
-* Swipe vertically to change brightness and volume, swipe horizontally to seek
-* Double tap the left or right side to jump 10 seconds, double tap the middle to play or pause
-* Pinch to zoom, and lock the screen so stray touches do nothing
+- Swipe vertically to adjust brightness and volume.
+- Swipe horizontally to seek.
+- Double-tap the left or right side to jump 10 seconds; double-tap the middle to play or pause.
+- Pinch to zoom and lock the screen to prevent accidental touches.
+- Choose automatic, hardware, or software decoding.
+- Set an A-to-B repeat loop, adjust playback speed, and use the sleep timer.
 
-## Find a video and resume it fast
+## Library and resume
 
-* Your device videos are grouped into folders, with search and sorting
-* Chrono Player remembers where you stopped in each video
-* Paste any stream link to play it, and recent links are saved for next time
+- Device videos are grouped into folders with search and sorting.
+- Chrono saves watch progress while playing and when the player closes, so interrupted viewing can resume.
+- Add stream links and revisit recent streams.
+- Use the light library for browsing and the dark playback HUD while watching.
 
-## Subtitles and speed that fit the video
+## Subtitles and audio
 
-* Load your own SRT or VTT file and shift the timing until the lines match the speech
-* Play from 0.5x to 3x with pitch correction
-* Set an A to B repeat to loop the part you are studying
+- Use embedded subtitle and audio tracks from the media file.
+- Load external SRT/VTT subtitles, adjust their timing, and change text size.
+- Adjust native subtitle and audio delay.
+- Select an audio equalizer preset or tune its 10 bands.
+- Set playback speed from 0.5x to 3x with pitch-preserving audio where supported.
+- Boost player volume up to 200%.
 
 ## Privacy
 
-Chrono Player has no accounts, no ads and no analytics.
-
-Your watch history and settings stay on your device. When you open a stream link, your device connects to the host you chose to play it.
+Chrono has no account system, ads, or analytics. Watch history and preferences are stored on the device. When you play a stream, your device connects to the host you selected.
 
 ## Install
 
-1. Open the [Releases page](https://github.com/JoeBuildsThings/chrono-video-player/releases/latest) and download the newest APK.
-2. When Android asks, allow installs from your browser or file manager.
-3. Open Chrono Player and grant access to your videos.
+1. Open the Releases page and download the newest APK.
+2. Allow installs from your browser or file manager if Android asks.
+3. Open Chrono and grant access to your videos.
 
 ## Build from source
 
-You need Node 22.13 or newer, JDK 17 and the Android SDK.
+You need Node.js supported by the project, JDK 17, and the Android SDK. Run npm install --legacy-peer-deps, then npx expo prebuild --platform android --clean, then assemble the Android release from the generated android directory.
 
-```bash
-git clone https://github.com/JoeBuildsThings/chrono-video-player.git
-cd chrono-video-player
-npm install --legacy-peer-deps
-npx expo prebuild --platform android --clean
-cd android && ./gradlew assembleRelease
-```
-
-Every push to `main` also runs the same build on GitHub Actions and publishes the APK to Releases.
+LibVLC is a native dependency. Chrono therefore needs a freshly generated development/release build; it will not run with Expo Go. Pull requests and pushes to main are checked by GitHub Actions.
 
 ## Built with
 
-Expo, React Native, Zustand, React Native Reanimated and React Native Gesture Handler.
+Expo, React Native, LibVLC via @lunarr/vlc-player, Zustand, React Native Gesture Handler, and Reanimated.
 
-## Work in progress
+## Licensing
 
-* The equalizer and decoder mode controls exist in the interface, and the audio and decoder processing behind them is not connected yet
-* Android is the supported platform for now
-
-## License
-
-Released under the [MIT License](LICENSE).
+Chrono's own source is provided under the MIT License. The VLC wrapper and bundled LibVLC engine have separate third-party license terms. Read THIRD_PARTY_NOTICES.md before redistributing builds.
 
 ## Author
 
-Built by Joe. More projects at [github.com/JoeBuildsThings](https://github.com/JoeBuildsThings).
+Built by JoeBuildsThings.

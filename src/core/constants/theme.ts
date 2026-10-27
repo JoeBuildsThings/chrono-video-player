@@ -42,11 +42,11 @@ export const THEME = {
 } as const;
 
 export const EQ_PRESETS = [
-  { id: 'flat', name: 'Flat (Default)', bands: [0, 0, 0, 0, 0] },
-  { id: 'cinema', name: 'VLC Cinema', bands: [4, 2, -1, 3, 5] },
-  { id: 'bass', name: 'Bass Boost', bands: [7, 5, 1, 0, 1] },
-  { id: 'vocal', name: 'Clear Dialogue', bands: [-2, 1, 5, 4, 1] },
-  { id: 'night', name: 'Night Compression', bands: [-3, 0, 3, 2, -2] },
+  { id: 'flat', name: 'Flat', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  { id: 'cinema', name: 'VLC Cinema', bands: [4, 3, 2, 0, -1, 1, 3, 4, 3, 2] },
+  { id: 'bass', name: 'Bass Boost', bands: [7, 6, 4, 2, 0, 0, 1, 1, 2, 2] },
+  { id: 'vocal', name: 'Clear Dialogue', bands: [-3, -2, 0, 3, 5, 5, 3, 1, 0, -1] },
+  { id: 'night', name: 'Night', bands: [-3, -2, 0, 2, 3, 2, 1, 0, -1, -2] },
 ] as const;
 
-export const EQ_FREQUENCIES = ['60Hz', '230Hz', '910Hz', '3.6kHz', '14kHz'] as const;
+export const EQ_FREQUENCIES = ['60Hz', '170Hz', '310Hz', '600Hz', '1kHz', '3kHz', '6kHz', '12kHz', '14kHz', '16kHz'] as const;

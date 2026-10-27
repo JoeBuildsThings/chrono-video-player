@@ -1,6 +1,6 @@
 export type PermissionStatusType = 'undetermined' | 'granted' | 'denied' | 'blocked';
 
-export type DecoderMode = 'HW+' | 'HW' | 'SW';
+export type DecoderMode = 'AUTO' | 'HW' | 'SW';
 
 export type AspectRatioMode = 'FIT' | 'FILL' | 'STRETCH' | '16:9' | '4:3';
 
