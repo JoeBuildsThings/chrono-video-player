@@ -1,0 +1,56 @@
+diff --git a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt b/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt
+index 63c19ea..f957e43 100644
+--- a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt
++++ b/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt
+@@ -7,6 +7,7 @@ import android.graphics.SurfaceTexture
+ import android.graphics.drawable.Drawable
+ import android.media.AudioManager
+ import android.net.Uri
++import android.os.ParcelFileDescriptor
+ import android.os.Handler
+ import android.os.Looper
+ import android.util.Base64
+@@ -257,6 +258,8 @@ class VLCPlayerView(context: ThemedReactContext) :
+ 
+     // ---- Player lifecycle ----
+ 
++    private var contentFd: ParcelFileDescriptor? = null
++
+     fun setSource(src: ReadableMap) {
+         srcMap = src
+         val autoplay = if (src.hasKey("autoplay")) src.getBoolean("autoplay") else true
+@@ -302,7 +305,15 @@ class VLCPlayerView(context: ThemedReactContext) :
+             }
+ 
+             val media: Media =
+-                if (isNetwork || uriString.contains("://")) {
++                if (uriString.startsWith("content://")) {
++                    // libvlc cannot open content:// itself. Hand it a file
++                    // descriptor from the ContentResolver instead, as the
++                    // official VLC app does for SAF and picker URIs.
++                    val pfd = context.contentResolver.openFileDescriptor(Uri.parse(uriString), "r")
++                        ?: throw IOException("Cannot open " + uriString)
++                    contentFd = pfd
++                    Media(libvlc, pfd.fileDescriptor)
++                } else if (isNetwork || uriString.contains("://")) {
+                     // Has a scheme, so treat it as a URL MRL and let the Uri
+                     // carry the scheme (https, rtsp, blob, ...). Without this
+                     // libvlc opens the whole string as a local file path.
+@@ -350,6 +361,8 @@ class VLCPlayerView(context: ThemedReactContext) :
+             emit("onLoadStart", Arguments.createMap())
+         } catch (e: Exception) {
+             Log.e(TAG, "Error creating player", e)
++            // Surface the failure to JS instead of leaving the UI buffering.
++            emitState("onError", "Error")
+         }
+     }
+ 
+@@ -368,6 +381,8 @@ class VLCPlayerView(context: ThemedReactContext) :
+         mediaPlayer = null
+         lib.release()
+         libvlc = null
++        try { contentFd?.close() } catch (e: IOException) { Log.w(TAG, "close fd", e) }
++        contentFd = null
+     }
+ 
+     // ---- Public API (called from the manager) ----
