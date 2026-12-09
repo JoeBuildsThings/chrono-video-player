@@ -1,58 +1,22 @@
 import React from 'react';
 import { StyleSheet, View, ViewStyle, StyleProp } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { THEME } from '../../core/constants/theme';
+import { C } from '../tokens';
 
 interface GlassPanelProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Kept for call site compatibility. Surfaces are solid; no blur. */
   intensity?: number;
   heavy?: boolean;
   activeBorder?: boolean;
 }
 
-export const GlassPanel: React.FC<GlassPanelProps> = ({
-  children,
-  style,
-  intensity = 35,
-  heavy = false,
-  activeBorder = false,
-}) => {
-  return (
-    <View
-      style={[
-        styles.wrapper,
-        heavy ? styles.bgHeavy : styles.bgStandard,
-        activeBorder ? styles.borderActive : styles.borderDefault,
-        style,
-      ]}
-    >
-      <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
-      <View style={styles.content}>{children}</View>
-    </View>
-  );
-};
+export const GlassPanel: React.FC<GlassPanelProps> = ({ children, style, heavy = false, activeBorder = false }) => (
+  <View style={[styles.wrapper, heavy && styles.heavy, activeBorder && styles.active, style]}>{children}</View>
+);
 
 const styles = StyleSheet.create({
-  wrapper: {
-    overflow: 'hidden',
-    borderRadius: THEME.radius.lg,
-    borderWidth: 1,
-  },
-  bgStandard: {
-    backgroundColor: THEME.colors.glassSurface,
-  },
-  bgHeavy: {
-    backgroundColor: THEME.colors.glassSurfaceHeavy,
-  },
-  borderDefault: {
-    borderColor: THEME.colors.borderSpecular,
-  },
-  borderActive: {
-    borderColor: THEME.colors.borderActive,
-  },
-  content: {
-    position: 'relative',
-    zIndex: 2,
-  },
+  wrapper: { overflow: 'hidden', borderRadius: 20, backgroundColor: C.s2 },
+  heavy: { backgroundColor: C.s3 },
+  active: { backgroundColor: C.accentSoft },
 });

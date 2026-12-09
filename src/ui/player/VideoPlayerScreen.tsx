@@ -4,6 +4,7 @@ import {
   Dimensions,
   Pressable,
   ScaledSize,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -27,6 +28,8 @@ import {
 import { GlassPanel } from '../common/GlassPanel';
 import { VlcControlModal } from './VlcControlModal';
 import { THEME } from '../../core/constants/theme';
+import { C } from '../tokens';
+import { Thumb } from '../common/Thumb';
 
 export const VideoPlayerScreen: React.FC = () => {
   useKeepAwake();
@@ -40,6 +43,7 @@ export const VideoPlayerScreen: React.FC = () => {
   const [isLabOpen, setIsLabOpen] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [trackWidth, setTrackWidth] = useState(0);
 
   const [gestureOverlay, setGestureOverlay] = useState<{
     type: 'brightness' | 'volume' | 'seek' | 'zoom' | null;
@@ -101,6 +105,8 @@ export const VideoPlayerScreen: React.FC = () => {
     tickSleepTimer,
     playNextInQueue,
     playPrevInQueue,
+    playlist,
+    openVideo,
   } = usePlayerStore();
 
   const recordPlaybackProgress = useLibraryStore((s) => s.recordPlaybackProgress);
@@ -311,9 +317,10 @@ export const VideoPlayerScreen: React.FC = () => {
         ':audio-time-stretch',
         ':subsdec-encoding=UTF-8',
         ...(activeVideo.isNetworkStream ? [':network-caching=3000'] : []),
+        ...(activeVideo.extraMediaOptions ?? []),
       ],
     };
-  }, [activeVideo?.uri, activeVideo?.isNetworkStream, decoderMode]);
+  }, [activeVideo?.uri, activeVideo?.isNetworkStream, activeVideo?.extraMediaOptions, decoderMode]);
 
   const panGesture = Gesture.Pan()
     .runOnJS(true)
@@ -543,337 +550,407 @@ export const VideoPlayerScreen: React.FC = () => {
     );
   }
 
-  return (
-    <View style={styles.fullScreenOverlay}>
-      <GestureDetector gesture={composedGesture}>
-        <View style={styles.viewportWrapper}>
+  const landscape = dimensions.width > dimensions.height;
+  const hudOn = isHudVisible && !isLocked;
+  const upNext = (() => {
+    const idx = playlist.findIndex((v) => v.id === activeVideo.id);
+    return idx >= 0 ? playlist.slice(idx + 1, idx + 6) : [];
+  })();
+
+  const seekFromTouch = (x: number) => {
+    if (trackWidth <= 0 || durationMs <= 0) return;
+    const ratio = Math.max(0, Math.min(1, x / trackWidth));
+    seekToMs(Math.round(ratio * durationMs));
+  };
+
+  const videoSurface = (
+    <GestureDetector gesture={composedGesture}>
+      <View style={styles.viewportWrapper}>
+        <View
+          style={[
+            styles.videoTransformBox,
+            {
+              transform: [{ scale: zoomScale }],
+              aspectRatio: aspectRatio === '16:9' ? 16 / 9 : aspectRatio === '4:3' ? 4 / 3 : undefined,
+            },
+          ]}
+        >
+          <VLCPlayer
+            ref={videoRef}
+            source={vlcSource}
+            style={styles.videoElement}
+            resizeMode={resizeModeMap[aspectRatio] || 'contain'}
+            autoAspectRatio={aspectRatio === 'FIT'}
+            videoAspectRatio={aspectRatio === '16:9' || aspectRatio === '4:3' ? aspectRatio : undefined}
+            autoplay={isPlaying}
+            paused={!isPlaying}
+            rate={playbackSpeed}
+            volume={Math.round(Math.max(0, Math.min(2, volumeBoost)) * 100)}
+            muted={isMuted}
+            continueAudioInBackground={isBackgroundAudioEnabled}
+            showNowPlaying
+            nowPlayingMetadata={nowPlayingMetadata}
+            progressUpdateInterval={250}
+            onLoad={onVlcLoad}
+            onProgress={onVlcProgress}
+            onPlaying={() => setPlaybackStatus({ isPlaying: true, isBuffering: false })}
+            onPaused={() => setPlaybackStatus({ isPlaying: false, isBuffering: false })}
+            onBuffer={() => setPlaybackStatus({ isBuffering: true })}
+            onEnd={onVlcEnd}
+            onRequestNext={() => {
+              playNextInQueue();
+            }}
+            onRequestPrevious={() => {
+              playPrevInQueue();
+            }}
+            onError={onVlcError}
+            onTracks={onVlcTracks}
+          />
+        </View>
+
+        {brightness < 0.25 && (
           <View
-            style={[
-              styles.videoTransformBox,
-              {
-                transform: [{ scale: zoomScale }],
-                aspectRatio:
-                  aspectRatio === '16:9' ? 16 / 9 : aspectRatio === '4:3' ? 4 / 3 : undefined,
-              },
-            ]}
-          >
-            <VLCPlayer
-              ref={videoRef}
-              source={vlcSource}
-              style={styles.videoElement}
-              resizeMode={resizeModeMap[aspectRatio] || 'contain'}
-              autoAspectRatio={aspectRatio === 'FIT'}
-              videoAspectRatio={aspectRatio === '16:9' || aspectRatio === '4:3' ? aspectRatio : undefined}
-              autoplay={isPlaying}
-              paused={!isPlaying}
-              rate={playbackSpeed}
-              volume={Math.round(Math.max(0, Math.min(2, volumeBoost)) * 100)}
-              muted={isMuted}
-              continueAudioInBackground={isBackgroundAudioEnabled}
-              showNowPlaying
-              nowPlayingMetadata={nowPlayingMetadata}
-              progressUpdateInterval={250}
-              onLoad={onVlcLoad}
-              onProgress={onVlcProgress}
-              onPlaying={() => setPlaybackStatus({ isPlaying: true, isBuffering: false })}
-              onPaused={() => setPlaybackStatus({ isPlaying: false, isBuffering: false })}
-              onBuffer={() => setPlaybackStatus({ isBuffering: true })}
-              onEnd={onVlcEnd}
-              onRequestNext={() => { playNextInQueue(); }}
-              onRequestPrevious={() => { playPrevInQueue(); }}
-              onError={onVlcError}
-              onTracks={onVlcTracks}
-            />
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(0.28 - brightness) * 2.4})` }]}
+          />
+        )}
+
+        {hudOn && <View pointerEvents="none" style={[StyleSheet.absoluteFill, ps.scrim]} />}
+
+        {isBuffering && !hudOn && (
+          <View style={styles.centerHudIndicator} pointerEvents="none">
+            <ActivityIndicator size="large" color={C.accent} />
           </View>
+        )}
 
-          {brightness < 0.25 && (
-            <View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: `rgba(0,0,0,${(0.28 - brightness) * 2.4})` },
-              ]}
-            />
-          )}
-
-          {isBuffering && (
-            <View style={styles.centerHudIndicator} pointerEvents="none">
-              <ActivityIndicator size="large" color={THEME.colors.accentCyan} />
-              <Text style={styles.bufferingText}>Buffering [{decoderMode}]...</Text>
-            </View>
-          )}
-
-          {gestureOverlay.type && (
-            <View style={styles.centerHudIndicator} pointerEvents="none">
-              <GlassPanel style={styles.gestureToast} heavy activeBorder>
-                <Ionicons
-                  name={
-                    gestureOverlay.type === 'brightness'
-                      ? 'sunny-outline'
-                      : gestureOverlay.type === 'volume'
-                      ? 'volume-high-outline'
-                      : gestureOverlay.type === 'zoom'
-                      ? 'expand-outline'
-                      : 'time-outline'
-                  }
-                  size={24}
-                  color={THEME.colors.accentCyan}
-                />
-                <Text style={styles.gestureMainText}>{gestureOverlay.label}</Text>
-                {gestureOverlay.subLabel && (
-                  <Text style={styles.gestureSubText}>{gestureOverlay.subLabel}</Text>
-                )}
-                {typeof gestureOverlay.valuePct === 'number' && (
-                  <View style={styles.gestureMeterTrack}>
-                    <View
-                      style={[
-                        styles.gestureMeterFill,
-                        {
-                          width: `${Math.min(100, gestureOverlay.valuePct)}%`,
-                          backgroundColor:
-                            gestureOverlay.type === 'volume' && volumeBoost > 1.0
-                              ? THEME.colors.statusWarning
-                              : THEME.colors.accentElectric,
-                        },
-                      ]}
-                    />
-                  </View>
-                )}
-              </GlassPanel>
-            </View>
-          )}
-        </View>
-      </GestureDetector>
-
-      {activeSubtitleCue && (
-        <View style={styles.subtitleContainer} pointerEvents="box-none">
-          <GlassPanel style={styles.subtitlePill} intensity={25}>
-            <View style={styles.subtitleControlsRow}>
-              <TouchableOpacity onPress={() => handleSubtitleJump('prev')}>
-                <Ionicons name="play-skip-back" size={14} color={THEME.colors.accentCyan} />
-              </TouchableOpacity>
-              <Text style={[styles.subtitleText, { fontSize: subtitleFontSize }]}>
-                {activeSubtitleCue.text}
-              </Text>
-              <TouchableOpacity onPress={() => handleSubtitleJump('next')}>
-                <Ionicons name="play-skip-forward" size={14} color={THEME.colors.accentCyan} />
-              </TouchableOpacity>
-            </View>
-          </GlassPanel>
-        </View>
-      )}
-
-      {playbackError && (
-        <View style={styles.errorBanner}>
-          <GlassPanel style={styles.errorCard} heavy>
-            <Ionicons name="warning-outline" size={20} color={THEME.colors.statusWarning} />
-            <Text style={styles.errorText} numberOfLines={2}>
-              {playbackError}
-            </Text>
-            <TouchableOpacity
-              style={styles.errorSwitchBtn}
-              onPress={() => {
-                setPlaybackError(null);
-                cycleDecoderMode();
-              }}
-            >
-              <Text style={styles.errorSwitchText}>Switch Decoder ({decoderMode})</Text>
-            </TouchableOpacity>
-          </GlassPanel>
-        </View>
-      )}
-
-      {isHudVisible && isLocked && (
-        <View style={styles.lockedOverlay} pointerEvents="box-none">
-          <TouchableOpacity style={styles.unlockFloatingBtn} onPress={toggleLock}>
-            <Ionicons name="lock-closed" size={22} color={THEME.colors.accentCyan} />
-            <Text style={styles.unlockText}>Touch Locked • Tap to Unlock</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {isHudVisible && !isLocked && (
-        <View style={styles.hudContainer} pointerEvents="box-none">
-          <GlassPanel style={styles.topHudBar} intensity={40} heavy>
-            <TouchableOpacity onPress={handleExitPlayer} style={styles.hudIconBtn}>
-              <Ionicons name="arrow-back" size={20} color={THEME.colors.textPrimary} />
-            </TouchableOpacity>
-
-            <View style={styles.titleBlock}>
-              <Text style={styles.videoHeaderTitle} numberOfLines={1}>
-                {activeVideo.title}
-              </Text>
-              <Text style={styles.videoHeaderSub}>
-                {activeVideo.folderName} • {playbackSpeed.toFixed(2)}x
-                {volumeBoost > 1.0 ? ` • Boost ${Math.round(volumeBoost * 100)}%` : ''}
-              </Text>
-            </View>
-
-            <TouchableOpacity style={styles.decoderChip} onPress={cycleDecoderMode}>
-              <Text style={styles.decoderChipText}>{decoderMode}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.hudIconBtn} onPress={handleMinimizeToPip}>
-              <Ionicons name="chevron-down" size={20} color={THEME.colors.accentCyan} />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.hudIconBtn} onPress={handleToggleOrientation}>
-              <Ionicons name="phone-landscape-outline" size={19} color={THEME.colors.accentCyan} />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.hudIconBtn} onPress={() => setIsLabOpen(true)}>
-              <Ionicons name="options-outline" size={20} color={THEME.colors.accentCyan} />
-            </TouchableOpacity>
-          </GlassPanel>
-
-          <GlassPanel style={styles.bottomHudBar} intensity={45} heavy>
-            <View style={styles.quickPillsRow}>
-              <TouchableOpacity
-                style={[styles.toolPill, abRepeat.pointAMs !== null && styles.toolPillActive]}
-                onPress={() => {
-                  if (abRepeat.pointAMs === null) {
-                    setABPointA(positionMs);
-                  } else if (abRepeat.pointBMs === null) {
-                    setABPointB(positionMs);
-                  } else {
-                    clearABRepeat();
-                  }
-                }}
-              >
-                <Ionicons name="repeat-outline" size={14} color={THEME.colors.accentCyan} />
-                <Text style={styles.toolPillText}>
-                  {abRepeat.pointAMs === null
-                    ? 'A-B Loop'
-                    : abRepeat.pointBMs === null
-                    ? `A: ${formatDurationMs(abRepeat.pointAMs)} -> Set B`
-                    : `Loop ${formatDurationMs(abRepeat.pointAMs)}-${formatDurationMs(abRepeat.pointBMs)}`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.toolPill} onPress={cycleAspectRatio}>
-                <Ionicons name="resize-outline" size={14} color={THEME.colors.accentCyan} />
-                <Text style={styles.toolPillText}>{aspectRatio}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.toolPill}
-                onPress={() => {
-                  const next =
-                    playbackSpeed >= 2.0 ? 1.0 : Number((playbackSpeed + 0.25).toFixed(2));
-                  setPlaybackSpeed(next);
-                }}
-              >
-                <Ionicons name="speedometer-outline" size={14} color={THEME.colors.accentCyan} />
-                <Text style={styles.toolPillText}>{playbackSpeed.toFixed(2)}x</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.toolPill} onPress={() => setIsLabOpen(true)}>
-                <Ionicons name="chatbox-ellipses-outline" size={14} color={THEME.colors.accentCyan} />
-                <Text style={styles.toolPillText}>Sub / EQ</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.seekBarRow}>
-              <Text style={styles.timeCodeText}>{formatDurationMs(positionMs)}</Text>
-
-              <Pressable
-                style={styles.progressTrackHitbox}
-                onPress={(e) => {
-                  const width = dimensions.width - 150;
-                  const ratio = Math.max(
-                    0,
-                    Math.min(1, e.nativeEvent.locationX / Math.max(width, 100))
-                  );
-                  seekToMs(Math.round(ratio * durationMs));
-                }}
-              >
-                <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${progressRatio * 100}%` }]} />
-                  {abRepeat.pointAMs !== null && durationMs > 0 && (
-                    <View
-                      style={[
-                        styles.abMarker,
-                        { left: `${(abRepeat.pointAMs / durationMs) * 100}%` },
-                      ]}
-                    />
-                  )}
-                  {abRepeat.pointBMs !== null && durationMs > 0 && (
-                    <View
-                      style={[
-                        styles.abMarker,
-                        { left: `${(abRepeat.pointBMs / durationMs) * 100}%` },
-                      ]}
-                    />
-                  )}
+        {gestureOverlay.type && (
+          <View style={styles.centerHudIndicator} pointerEvents="none">
+            <View style={ps.toast}>
+              <Ionicons
+                name={
+                  gestureOverlay.type === 'brightness'
+                    ? 'sunny'
+                    : gestureOverlay.type === 'volume'
+                    ? 'volume-high'
+                    : gestureOverlay.type === 'zoom'
+                    ? 'expand'
+                    : 'time'
+                }
+                size={20}
+                color={C.accent}
+              />
+              <Text style={ps.toastText}>{gestureOverlay.label}</Text>
+              {typeof gestureOverlay.valuePct === 'number' && (
+                <View style={ps.toastTrack}>
+                  <View style={[ps.toastFill, { width: `${Math.min(100, gestureOverlay.valuePct)}%` }]} />
                 </View>
-              </Pressable>
-
-              <Text style={styles.timeCodeText}>
-                -{formatDurationMs(Math.max(0, durationMs - positionMs))}
-              </Text>
+              )}
             </View>
+          </View>
+        )}
+      </View>
+    </GestureDetector>
+  );
 
-            <View style={styles.transportRow}>
-              <TouchableOpacity style={styles.hudIconBtn} onPress={toggleLock}>
-                <Ionicons name="lock-open-outline" size={20} color={THEME.colors.textSecondary} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.hudIconBtn} onPress={playPrevInQueue}>
-                <Ionicons name="play-skip-back" size={22} color={THEME.colors.textPrimary} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.hudIconBtn}
-                onPress={() => seekToMs(Math.max(0, positionMs - 10000))}
-              >
-                <Ionicons name="play-back" size={22} color={THEME.colors.accentCyan} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.playPauseMainOrb}
-                onPress={togglePlayPause}
-                activeOpacity={0.85}
-              >
-                <Ionicons
-                  name={isPlaying ? 'pause' : 'play'}
-                  size={28}
-                  color={THEME.colors.textPrimary}
-                />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.hudIconBtn}
-                onPress={() => seekToMs(Math.min(durationMs, positionMs + 10000))}
-              >
-                <Ionicons name="play-forward" size={22} color={THEME.colors.accentCyan} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.hudIconBtn} onPress={playNextInQueue}>
-                <Ionicons name="play-skip-forward" size={22} color={THEME.colors.textPrimary} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.hudIconBtn} onPress={toggleMute}>
-                <Ionicons
-                  name={isMuted ? 'volume-mute' : 'volume-high'}
-                  size={20}
-                  color={isMuted ? THEME.colors.statusDanger : THEME.colors.accentCyan}
-                />
-              </TouchableOpacity>
-            </View>
-          </GlassPanel>
+  const topButtons = (
+    <View style={ps.topRow} pointerEvents="box-none">
+      <TouchableOpacity style={ps.round} onPress={handleMinimizeToPip} accessibilityLabel="Minimise">
+        <Ionicons name="chevron-down" size={22} color={C.fg} />
+      </TouchableOpacity>
+      {landscape && (
+        <View style={{ flex: 1, marginHorizontal: 12 }}>
+          <Text style={ps.titleSmall} numberOfLines={1}>
+            {activeVideo.title}
+          </Text>
+          <Text style={ps.metaSmall} numberOfLines={1}>
+            {activeVideo.folderName} · {decoderMode}
+          </Text>
         </View>
       )}
+      {!landscape && <View style={{ flex: 1 }} />}
+      <TouchableOpacity style={ps.decoder} onPress={cycleDecoderMode} accessibilityLabel="Decoder">
+        <Ionicons name="hardware-chip-outline" size={16} color={C.accent} />
+        <Text style={ps.decoderText}>{decoderMode}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={ps.round} onPress={handleToggleOrientation} accessibilityLabel="Rotate">
+        <Ionicons name={landscape ? 'phone-portrait-outline' : 'phone-landscape-outline'} size={19} color={C.fg} />
+      </TouchableOpacity>
+      <TouchableOpacity style={ps.round} onPress={handleExitPlayer} accessibilityLabel="Close">
+        <Ionicons name="close" size={21} color={C.fg} />
+      </TouchableOpacity>
+    </View>
+  );
 
-      <VlcControlModal
-        visible={isLabOpen}
-        onClose={() => setIsLabOpen(false)}
-        playerRef={videoRef}
-        nativeTracks={nativeTracks}
-        onSelectNativeSubtitle={handleSelectNativeSubtitle}
-      />
+  const centerTransport = (
+    <View style={ps.center} pointerEvents="box-none">
+      <TouchableOpacity style={ps.skip} onPress={() => seekToMs(Math.max(0, positionMs - 10000))} accessibilityLabel="Back 10 seconds">
+        <Ionicons name="play-back" size={24} color="#FFFFFF" />
+        <Text style={ps.skipText}>10</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={ps.play} onPress={togglePlayPause} activeOpacity={0.85} accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
+        {isBuffering ? (
+          <ActivityIndicator color={C.accentInk} />
+        ) : (
+          <Ionicons name={isPlaying ? 'pause' : 'play'} size={32} color={C.accentInk} style={!isPlaying && { marginLeft: 4 }} />
+        )}
+      </TouchableOpacity>
+      <TouchableOpacity style={ps.skip} onPress={() => seekToMs(Math.min(durationMs, positionMs + 10000))} accessibilityLabel="Forward 10 seconds">
+        <Ionicons name="play-forward" size={24} color="#FFFFFF" />
+        <Text style={ps.skipText}>10</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const scrubber = (
+    <View>
+      <Pressable
+        style={ps.trackHit}
+        onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+        onPress={(e) => seekFromTouch(e.nativeEvent.locationX)}
+      >
+        <View style={ps.track}>
+          <View style={[ps.fill, { width: `${progressRatio * 100}%` }]} />
+          {abRepeat.pointAMs !== null && durationMs > 0 && (
+            <View style={[ps.abMark, { left: `${(abRepeat.pointAMs / durationMs) * 100}%` }]} />
+          )}
+          {abRepeat.pointBMs !== null && durationMs > 0 && (
+            <View style={[ps.abMark, { left: `${(abRepeat.pointBMs / durationMs) * 100}%` }]} />
+          )}
+        </View>
+        <View style={[ps.thumb, { left: `${progressRatio * 100}%` }]} />
+      </Pressable>
+      <View style={ps.times}>
+        <Text style={ps.time}>{formatDurationMs(positionMs)}</Text>
+        <Text style={ps.time}>-{formatDurationMs(Math.max(0, durationMs - positionMs))}</Text>
+      </View>
+    </View>
+  );
+
+  const abLabel =
+    abRepeat.pointAMs === null ? 'A-B' : abRepeat.pointBMs === null ? 'Set B' : 'Loop on';
+
+  const chips = (
+    <View style={[ps.chips, landscape && { flexWrap: 'nowrap' }]}>
+      <TouchableOpacity style={ps.chip} onPress={toggleLock}>
+        <Ionicons name="lock-closed-outline" size={15} color={C.fg} />
+        <Text style={ps.chipText}>Lock</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[ps.chip, playbackSpeed !== 1 && ps.chipOn]}
+        onPress={() => setPlaybackSpeed(playbackSpeed >= 3 ? 0.5 : Number((playbackSpeed + 0.25).toFixed(2)))}
+      >
+        <Ionicons name="speedometer-outline" size={15} color={playbackSpeed !== 1 ? C.accentInk : C.fg} />
+        <Text style={[ps.chipText, playbackSpeed !== 1 && ps.chipTextOn]}>{playbackSpeed}x</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[ps.chip, abRepeat.pointAMs !== null && ps.chipOn]}
+        onPress={() => {
+          if (abRepeat.pointAMs === null) setABPointA(positionMs);
+          else if (abRepeat.pointBMs === null) setABPointB(positionMs);
+          else clearABRepeat();
+        }}
+      >
+        <Ionicons name="repeat" size={15} color={abRepeat.pointAMs !== null ? C.accentInk : C.fg} />
+        <Text style={[ps.chipText, abRepeat.pointAMs !== null && ps.chipTextOn]}>{abLabel}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={ps.chip} onPress={cycleAspectRatio}>
+        <Ionicons name="expand-outline" size={15} color={C.fg} />
+        <Text style={ps.chipText}>{aspectRatio === 'FIT' ? 'Fit' : aspectRatio === 'FILL' ? 'Fill' : aspectRatio === 'STRETCH' ? 'Stretch' : aspectRatio}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={ps.chip} onPress={() => setIsLabOpen(true)}>
+        <Ionicons name="options-outline" size={15} color={C.fg} />
+        <Text style={ps.chipText}>Tracks & EQ</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={[ps.chip, isMuted && ps.chipOn]} onPress={toggleMute}>
+        <Ionicons name={isMuted ? 'volume-mute' : 'volume-high-outline'} size={15} color={isMuted ? C.accentInk : C.fg} />
+        <Text style={[ps.chipText, isMuted && ps.chipTextOn]}>{isMuted ? 'Muted' : 'Sound'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const subtitleOverlay = activeSubtitleCue ? (
+    <View style={[ps.subWrap, landscape && hudOn && { bottom: 150 }]} pointerEvents="box-none">
+      <View style={ps.subPill}>
+        <TouchableOpacity onPress={() => handleSubtitleJump('prev')} hitSlop={10}>
+          <Ionicons name="play-skip-back" size={12} color={C.muted} />
+        </TouchableOpacity>
+        <Text style={[ps.subText, { fontSize: landscape ? subtitleFontSize : Math.min(subtitleFontSize, 15) }]}>
+          {activeSubtitleCue.text}
+        </Text>
+        <TouchableOpacity onPress={() => handleSubtitleJump('next')} hitSlop={10}>
+          <Ionicons name="play-skip-forward" size={12} color={C.muted} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  ) : null;
+
+  const errorBanner = playbackError ? (
+    <View style={ps.errorWrap}>
+      <View style={ps.errorCard}>
+        <Ionicons name="warning-outline" size={20} color={C.danger} />
+        <Text style={ps.errorText} numberOfLines={3}>
+          {playbackError}
+        </Text>
+        <TouchableOpacity
+          style={ps.errorBtn}
+          onPress={() => {
+            setPlaybackError(null);
+            cycleDecoderMode();
+          }}
+        >
+          <Text style={ps.errorBtnText}>Try {decoderMode === 'AUTO' ? 'HW' : decoderMode === 'HW' ? 'SW' : 'Auto'}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  ) : null;
+
+  const lockedOverlay =
+    isHudVisible && isLocked ? (
+      <View style={styles.lockedOverlay} pointerEvents="box-none">
+        <TouchableOpacity style={ps.unlock} onPress={toggleLock}>
+          <Ionicons name="lock-open-outline" size={18} color={C.accentInk} />
+          <Text style={ps.unlockText}>Unlock</Text>
+        </TouchableOpacity>
+      </View>
+    ) : null;
+
+  const modal = (
+    <VlcControlModal
+      visible={isLabOpen}
+      onClose={() => setIsLabOpen(false)}
+      playerRef={videoRef}
+      nativeTracks={nativeTracks}
+      onSelectNativeSubtitle={handleSelectNativeSubtitle}
+    />
+  );
+
+  if (landscape) {
+    return (
+      <View style={styles.fullScreenOverlay}>
+        {videoSurface}
+        {subtitleOverlay}
+        {hudOn && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+            <View style={ps.landTop} pointerEvents="box-none">
+              {topButtons}
+            </View>
+            {centerTransport}
+            <View style={ps.landBottom} pointerEvents="box-none">
+              {scrubber}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {chips}
+              </ScrollView>
+            </View>
+          </View>
+        )}
+        {lockedOverlay}
+        {errorBanner}
+        {modal}
+      </View>
+    );
+  }
+
+  const videoHeight = Math.round((dimensions.width * 9) / 16);
+  return (
+    <View style={[styles.fullScreenOverlay, { justifyContent: 'flex-start' }]}>
+      <View style={{ height: 56 }}>{!isLocked && topButtons}</View>
+      <View style={{ width: dimensions.width, height: videoHeight, backgroundColor: '#000' }}>
+        {videoSurface}
+        {hudOn && centerTransport}
+        {subtitleOverlay}
+        {lockedOverlay}
+      </View>
+      {!isLocked && (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={ps.panel}>
+          <Text style={ps.title} numberOfLines={2}>
+            {activeVideo.title}
+          </Text>
+          <Text style={ps.meta} numberOfLines={1}>
+            {activeVideo.folderName} · {decoderMode}
+            {volumeBoost > 1 ? ` · Boost ${Math.round(volumeBoost * 100)}%` : ''}
+          </Text>
+          <View style={{ height: 18 }} />
+          {scrubber}
+          <View style={{ height: 14 }} />
+          {chips}
+          {upNext.length > 0 && (
+            <View style={{ marginTop: 28 }}>
+              <Text style={ps.section}>Up next</Text>
+              {upNext.map((v) => (
+                <TouchableOpacity key={v.id} style={ps.next} onPress={() => openVideo(v, playlist, 0)}>
+                  <Thumb uri={v.uri} remote={v.thumbnail} style={ps.nextThumb} radius={12} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={ps.nextTitle} numberOfLines={2}>
+                      {v.title}
+                    </Text>
+                    <Text style={ps.metaSmall}>{v.folderName}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      )}
+      {errorBanner}
+      {modal}
     </View>
   );
 };
+
+const ps = StyleSheet.create({
+  scrim: { backgroundColor: 'rgba(0,0,0,0.38)' },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56 },
+  round: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.s2, alignItems: 'center', justifyContent: 'center' },
+  decoder: { height: 42, paddingHorizontal: 14, borderRadius: 21, backgroundColor: C.s2, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  decoderText: { color: C.fg, fontSize: 12, fontWeight: '700', fontFamily: 'monospace' },
+  titleSmall: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  metaSmall: { color: C.muted, fontSize: 12, fontFamily: 'monospace', marginTop: 2 },
+  center: {
+    ...StyleSheet.absoluteFill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 40,
+  },
+  play: { width: 72, height: 72, borderRadius: 36, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  skip: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  skipText: { color: '#FFFFFF', fontSize: 10, fontFamily: 'monospace', marginTop: -2 },
+  trackHit: { height: 28, justifyContent: 'center' },
+  track: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+  fill: { height: 5, backgroundColor: C.accent },
+  thumb: { position: 'absolute', width: 16, height: 16, borderRadius: 8, marginLeft: -8, backgroundColor: C.accent },
+  abMark: { position: 'absolute', top: 0, width: 2, height: 5, backgroundColor: '#FFFFFF' },
+  times: { flexDirection: 'row', justifyContent: 'space-between' },
+  time: { color: C.muted, fontSize: 12, fontFamily: 'monospace' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { height: 40, paddingHorizontal: 15, borderRadius: 20, backgroundColor: C.s2, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  chipOn: { backgroundColor: C.accent },
+  chipText: { color: C.fg, fontSize: 13.5, fontWeight: '500' },
+  chipTextOn: { color: C.accentInk },
+  panel: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40 },
+  title: { color: C.fg, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, lineHeight: 27 },
+  meta: { color: C.muted, fontSize: 12.5, fontFamily: 'monospace', marginTop: 6 },
+  section: { color: C.fg, fontSize: 17, fontWeight: '600', marginBottom: 10 },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 7 },
+  nextThumb: { width: 112, aspectRatio: 16 / 9 },
+  nextTitle: { color: C.fg, fontSize: 14.5, fontWeight: '500', lineHeight: 19 },
+  landTop: { position: 'absolute', top: 8, left: 8, right: 8 },
+  landBottom: { position: 'absolute', left: 24, right: 24, bottom: 16, gap: 8 },
+  subWrap: { position: 'absolute', left: 12, right: 12, bottom: 12, alignItems: 'center' },
+  subPill: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(0,0,0,0.72)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, maxWidth: '100%' },
+  subText: { color: '#FFFFFF', fontWeight: '500', textAlign: 'center', flexShrink: 1 },
+  toast: { backgroundColor: 'rgba(16,18,20,0.92)', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 14, alignItems: 'center', gap: 6, minWidth: 150 },
+  toastText: { color: C.fg, fontSize: 14, fontWeight: '600', fontFamily: 'monospace' },
+  toastTrack: { width: 120, height: 4, borderRadius: 2, backgroundColor: C.s3, overflow: 'hidden' },
+  toastFill: { height: 4, backgroundColor: C.accent },
+  errorWrap: { position: 'absolute', left: 16, right: 16, top: 72 },
+  errorCard: { backgroundColor: C.s2, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  errorText: { color: C.fg, fontSize: 13, flex: 1 },
+  errorBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: C.accent, justifyContent: 'center' },
+  errorBtnText: { color: C.accentInk, fontSize: 13, fontWeight: '700' },
+  unlock: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: C.accent },
+  unlockText: { color: C.accentInk, fontSize: 14, fontWeight: '700' },
+});
 
 const styles = StyleSheet.create({
   fullScreenOverlay: {
@@ -1150,9 +1227,9 @@ const styles = StyleSheet.create({
   },
   miniDockWrapper: {
     position: 'absolute',
-    left: THEME.spacing.md,
-    right: THEME.spacing.md,
-    bottom: THEME.spacing.md,
+    left: 16,
+    right: 16,
+    bottom: 100,
     zIndex: 60,
   },
   miniDockCard: {

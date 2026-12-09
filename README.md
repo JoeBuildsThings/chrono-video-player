@@ -1,6 +1,6 @@
 # Chrono Player
 
-A mobile-first video player that combines LibVLC playback with MX-style swipe controls and a clean, light media library.
+An Android video player built on LibVLC, with swipe controls, a dark library that puts your videos first, and playback for YouTube links, HLS streams and direct video URLs.
 
 ![Build](https://github.com/JoeBuildsThings/chrono-video-player/actions/workflows/build-apk.yml/badge.svg)
 
@@ -25,8 +25,9 @@ Chrono uses the native LibVLC engine through @lunarr/vlc-player, rather than Exp
 
 - Device videos are grouped into folders with search and sorting.
 - Chrono saves watch progress while playing and when the player closes, so interrupted viewing can resume.
-- Add stream links and revisit recent streams.
-- Use the light library for browsing and the dark playback HUD while watching.
+- Paste a YouTube link, pick a quality from Auto to 1080p, or play audio only.
+- Play HLS streams and direct video links, and revisit recent links.
+- Build a queue, reorder it, and see what plays next.
 
 ## Subtitles and audio
 
@@ -64,3 +65,7 @@ Chrono's own source is provided under the MIT License. The VLC wrapper and bundl
 ## Author
 
 Built by JoeBuildsThings.
+
+## Licence
+
+GNU General Public License v3.0 or later. See LICENSE and THIRD_PARTY_NOTICES.md.

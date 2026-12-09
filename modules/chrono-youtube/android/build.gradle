@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.joebuildsthings.chrono'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.chronoyoutube"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+repositories {
+  google()
+  mavenCentral()
+  maven { url 'https://jitpack.io' }
+}
+
+dependencies {
+  implementation 'com.github.teamnewpipe:NewPipeExtractor:v0.27.1'
+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}

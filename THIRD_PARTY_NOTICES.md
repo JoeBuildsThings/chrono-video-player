@@ -1,13 +1,19 @@
 # Third-party notices
 
-Chrono Player includes the following third-party software:
+Chrono Player is free software released under the GNU General Public License v3.0 or later. It includes the following third-party software.
 
-## @lunarr/vlc-player
+## NewPipe Extractor
 
-The React Native wrapper is distributed under the MIT License. Its source and license are available at https://github.com/lunarr-app/vlc-player.
+Used to read YouTube links. Copyright the NewPipe Team, licensed under GPL v3. Source: https://github.com/TeamNewPipe/NewPipeExtractor
 
 ## LibVLC
 
-The Android VLC engine is supplied by the libvlc-all package used by @lunarr/vlc-player. VideoLAN identifies LibVLC for Android as LGPL v2 (or later). See https://github.com/videolan/vlc-android and the LibVLC license files distributed with the upstream project.
+The playback engine, supplied by the libvlc-all package. Copyright VideoLAN and the VLC authors, licensed under LGPL v2.1 or later. Source: https://code.videolan.org/videolan/vlc-android
 
-The wrapper's MIT license does not replace the engine's license. Before distributing a Chrono APK, preserve appropriate copyright/license notices and review the applicable LGPL source, relinking, and other distribution requirements for the exact LibVLC build you ship.
+## @lunarr/vlc-player
+
+The React Native wrapper around LibVLC, licensed under MIT. Chrono applies a small patch to it in patches/. Source: https://github.com/lunarr-app/vlc-player
+
+## OkHttp
+
+HTTP client used by the YouTube module. Copyright Square, Inc., licensed under Apache 2.0. Source: https://github.com/square/okhttp

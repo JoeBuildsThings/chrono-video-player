@@ -4,6 +4,7 @@ import {
   PlaybackHistoryRecord,
   SortField,
   SortOrder,
+  StreamEntry,
   VideoFolder,
   VideoItem,
 } from '../core/types';
@@ -23,7 +24,7 @@ interface LibraryState {
   sortOrder: SortOrder;
   viewMode: 'folders' | 'all' | 'streams';
   historyMap: Record<string, PlaybackHistoryRecord>;
-  recentStreams: string[];
+  recentStreams: StreamEntry[];
 
   initializeLibrary: () => Promise<void>;
   requestMediaPermission: () => Promise<void>;
@@ -33,7 +34,8 @@ interface LibraryState {
   setSorting: (field: SortField, order: SortOrder) => void;
   setViewMode: (mode: 'folders' | 'all' | 'streams') => void;
   recordPlaybackProgress: (record: PlaybackHistoryRecord) => Promise<void>;
-  addStreamToHistory: (url: string) => Promise<void>;
+  addStreamToHistory: (entry: StreamEntry) => Promise<void>;
+  clearHistory: () => Promise<void>;
 }
 
 export const useLibraryStore = create<LibraryState>((set, get) => ({
@@ -130,8 +132,14 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     set({ historyMap: updated });
   },
 
-  addStreamToHistory: async (url) => {
-    const updated = await StorageService.addRecentStream(url);
+  clearHistory: async () => {
+    await StorageService.clearAllHistory();
+    await StorageService.clearRecentStreams();
+    set({ historyMap: {}, recentStreams: [] });
+  },
+
+  addStreamToHistory: async (entry) => {
+    const updated = await StorageService.addRecentStream(entry);
     set({ recentStreams: updated });
   },
 }));
