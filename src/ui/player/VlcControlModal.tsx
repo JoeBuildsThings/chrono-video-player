@@ -89,22 +89,6 @@ export const VlcControlModal: React.FC<VlcControlModalProps> = ({
     }
   };
 
-  const handleInjectDemoSubtitle = () => {
-    const sampleSrt = `1
-00:00:01,000 --> 00:00:06,000
-[Chrono Subtitle Engine Active • Binary Search Sync]
-
-2
-00:00:06,500 --> 00:00:14,000
-Swipe horizontally on subtitle text to jump between cues.
-
-3
-00:00:14,500 --> 00:00:25,000
-Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
-    const track = SubtitleService.parseSubtitleContent(sampleSrt, 'Chrono_Demo_Track.srt');
-    addSubtitleTrack(track);
-  };
-
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -313,16 +297,6 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   >
                     <Ionicons name="document-text-outline" size={16} color="#FFFFFF" />
                     <Text style={styles.primaryActionText}>Load .SRT / .VTT File</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.secondaryActionBtn}
-                    onPress={handleInjectDemoSubtitle}
-                    hitSlop={{ top: 8, bottom: 8 }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Load test track"
-                  >
-                    <Text style={styles.secondaryActionText}>Load Test Track</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -575,7 +549,7 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                 <Ionicons name="logo-github" size={20} color={THEME.colors.textPrimary} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.githubBtnTitle}>GitHub • @JoeBuildsThings</Text>
-                  <Text style={styles.githubBtnSub}>Engineered by Master Joe</Text>
+                  <Text style={styles.githubBtnSub}>View source on GitHub</Text>
                 </View>
                 <Ionicons name="open-outline" size={16} color={THEME.colors.accentCyan} />
               </TouchableOpacity>
@@ -672,7 +646,7 @@ const styles = StyleSheet.create({
     paddingBottom: THEME.spacing.sm,
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: THEME.colors.accentCyan,
     letterSpacing: 0.7,
@@ -732,13 +706,13 @@ const styles = StyleSheet.create({
   },
   eqValue: {
     color: THEME.colors.textPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: THEME.typography.monoFamily,
     fontWeight: '700',
   },
   eqFreq: {
-    color: THEME.colors.textMuted,
-    fontSize: 10,
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -780,19 +754,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  secondaryActionBtn: {
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    borderRadius: THEME.radius.md,
-    backgroundColor: THEME.colors.glassSurfaceLight,
-    borderWidth: 1,
-    borderColor: THEME.colors.borderSpecular,
-  },
-  secondaryActionText: {
-    color: THEME.colors.accentCyan,
-    fontSize: 12,
-    fontWeight: '700',
-  },
   toggleCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -815,7 +776,7 @@ const styles = StyleSheet.create({
   },
   toggleSub: {
     color: THEME.colors.textSecondary,
-    fontSize: 11,
+    fontSize: 12,
   },
   toggleBadge: {
     color: THEME.colors.accentCyan,
@@ -852,7 +813,7 @@ const styles = StyleSheet.create({
   },
   githubBtnSub: {
     color: THEME.colors.accentCyan,
-    fontSize: 11,
+    fontSize: 12,
   },
   githubRepoIconBtn: {
     width: 42,

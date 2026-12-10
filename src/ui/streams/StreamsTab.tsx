@@ -130,7 +130,7 @@ export const StreamsTab: React.FC = () => {
           }}
           onSubmitEditing={() => submit()}
           placeholder="Paste a link"
-          placeholderTextColor={C.faint}
+          placeholderTextColor={C.muted}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"

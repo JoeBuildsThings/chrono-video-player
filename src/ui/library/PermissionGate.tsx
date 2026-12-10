@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   },
   fallbackLabel: {
     fontSize: 12,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     textAlign: 'center',
     marginBottom: THEME.spacing.sm,
   },

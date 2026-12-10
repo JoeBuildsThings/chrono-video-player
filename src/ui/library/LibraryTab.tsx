@@ -108,7 +108,7 @@ export const LibraryTab: React.FC = () => {
             value={query}
             onChangeText={setQuery}
             placeholder="Search"
-            placeholderTextColor={C.faint}
+            placeholderTextColor={C.muted}
             style={styles.search}
           />
         </View>
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16, padding: 8 },
   rowThumb: { width: 132, aspectRatio: 16 / 9 },
-  rowSub: { fontSize: 12, color: C.faint, marginTop: 1 },
+  rowSub: { fontSize: 12, color: C.muted, marginTop: 1 },
   queueBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', paddingVertical: 48, marginHorizontal: 20, borderRadius: 28, backgroundColor: C.s1 },
 });

@@ -1045,7 +1045,7 @@ const ps = StyleSheet.create({
   },
   play: { width: 72, height: 72, borderRadius: 36, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   skip: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
-  skipText: { color: '#FFFFFF', fontSize: 10, fontFamily: 'monospace', marginTop: -2 },
+  skipText: { color: '#FFFFFF', fontSize: 12, fontFamily: 'monospace', marginTop: -2 },
   trackHit: { height: 28, justifyContent: 'center' },
   track: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   fill: { height: 5, backgroundColor: C.accent },
@@ -1135,7 +1135,7 @@ const styles = StyleSheet.create({
   },
   gestureSubText: {
     color: THEME.colors.accentCyan,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   gestureMeterTrack: {
@@ -1198,7 +1198,7 @@ const styles = StyleSheet.create({
   },
   errorSwitchText: {
     color: THEME.colors.textPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   lockedOverlay: {
@@ -1254,7 +1254,7 @@ const styles = StyleSheet.create({
   },
   videoHeaderSub: {
     color: THEME.colors.accentCyan,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: THEME.typography.monoFamily,
   },
   decoderChip: {
@@ -1267,7 +1267,7 @@ const styles = StyleSheet.create({
   },
   decoderChipText: {
     color: THEME.colors.textPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   hudIconBtn: {
@@ -1305,7 +1305,7 @@ const styles = StyleSheet.create({
   },
   toolPillText: {
     color: THEME.colors.textPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   seekBarRow: {
@@ -1315,7 +1315,7 @@ const styles = StyleSheet.create({
   },
   timeCodeText: {
     color: THEME.colors.textPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: THEME.typography.monoFamily,
   },
   progressTrackHitbox: {
@@ -1397,7 +1397,7 @@ const styles = StyleSheet.create({
   },
   miniTime: {
     color: THEME.colors.accentCyan,
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: THEME.typography.monoFamily,
   },
   miniProgressTrack: {

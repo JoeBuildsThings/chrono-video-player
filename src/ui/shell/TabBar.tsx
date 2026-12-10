@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   indicator: { height: 32, width: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   indicatorOn: { backgroundColor: C.accentSoft },
-  label: { fontSize: 11, fontWeight: '500', color: C.faint },
+  label: { fontSize: 12, fontWeight: '500', color: C.muted },
   labelOn: { color: C.fg },
 });

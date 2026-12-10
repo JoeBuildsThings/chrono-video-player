@@ -87,7 +87,7 @@ export const QueueTab: React.FC = () => {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 8 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  index: { width: 20, textAlign: 'center', color: C.faint, fontFamily: 'monospace', fontSize: 12 },
+  index: { width: 20, textAlign: 'center', color: C.muted, fontFamily: 'monospace', fontSize: 12 },
   playingIcon: { position: 'absolute', left: 3 },
   thumb: { width: 104, aspectRatio: 16 / 9 },
   hit: { width: 40, height: 44, marginHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
