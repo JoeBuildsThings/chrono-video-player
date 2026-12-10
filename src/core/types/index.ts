@@ -1,5 +1,6 @@
 export type PermissionStatusType = 'undetermined' | 'granted' | 'denied' | 'blocked';
 
+/** HW+: hardware decode and GPU render. HW: hardware decode, software render. SW: software only. */
 export type DecoderMode = 'HW+' | 'HW' | 'SW';
 
 export type AspectRatioMode = 'FIT' | 'FILL' | 'STRETCH' | '16:9' | '4:3';
@@ -20,6 +21,13 @@ export interface VideoItem {
   albumId: string;
   folderName: string;
   isNetworkStream?: boolean;
+  /** Remote artwork, used for streams. */
+  thumbnail?: string;
+  /** Original link the user pasted, for history and re-resolving. */
+  sourceUrl?: string;
+  /** Extra libVLC media options, for example an :input-slave audio track. */
+  extraMediaOptions?: string[];
+  sizeBytes?: number;
 }
 
 export interface VideoFolder {
@@ -73,4 +81,12 @@ export interface EqualizerPreset {
   id: string;
   name: string;
   bands: number[];
+}
+
+export interface StreamEntry {
+  url: string;
+  title: string;
+  kind: 'youtube' | 'hls' | 'file' | 'other';
+  thumbnail?: string;
+  at: number;
 }

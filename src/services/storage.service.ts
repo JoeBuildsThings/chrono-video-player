@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PlaybackHistoryRecord } from '../core/types';
+import { PlaybackHistoryRecord, StreamEntry } from '../core/types';
 
 const HISTORY_KEY = '@chrono_playback_history_v1';
 const STREAM_RECENT_KEY = '@chrono_recent_streams_v1';
@@ -36,22 +36,33 @@ export const StorageService = {
     }
   },
 
-  async getRecentStreams(): Promise<string[]> {
+  async clearRecentStreams(): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(STREAM_RECENT_KEY);
+    } catch {
+      return;
+    }
+  },
+
+  async getRecentStreams(): Promise<StreamEntry[]> {
     try {
       const raw = await AsyncStorage.getItem(STREAM_RECENT_KEY);
       if (!raw) return [];
-      return JSON.parse(raw) as string[];
+      const parsed = JSON.parse(raw) as (string | StreamEntry)[];
+      return parsed.map((e) =>
+        typeof e === 'string' ? { url: e, title: e.split('/').pop() || e, kind: 'other' as const, at: 0 } : e
+      );
     } catch {
       return [];
     }
   },
 
-  async addRecentStream(url: string): Promise<string[]> {
+  async addRecentStream(entry: StreamEntry): Promise<StreamEntry[]> {
     try {
       const current = await this.getRecentStreams();
-      const filtered = [url, ...current.filter((item) => item !== url)].slice(0, 10);
-      await AsyncStorage.setItem(STREAM_RECENT_KEY, JSON.stringify(filtered));
-      return filtered;
+      const next = [entry, ...current.filter((e) => e.url !== entry.url)].slice(0, 20);
+      await AsyncStorage.setItem(STREAM_RECENT_KEY, JSON.stringify(next));
+      return next;
     } catch {
       return [];
     }

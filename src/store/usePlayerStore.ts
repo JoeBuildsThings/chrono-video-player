@@ -68,6 +68,11 @@ interface PlayerState {
   tickSleepTimer: () => boolean;
   toggleBackgroundAudio: () => void;
   playNextInQueue: () => VideoItem | null;
+  setDecoderMode: (mode: DecoderMode) => void;
+  setBackgroundAudio: (enabled: boolean) => void;
+  enqueue: (video: VideoItem) => void;
+  removeFromQueue: (id: string) => void;
+  moveInQueue: (from: number, to: number) => void;
   playPrevInQueue: () => VideoItem | null;
 }
 
@@ -98,7 +103,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   subtitleFontSize: 18,
   audioOffsetMs: 0,
   activeEqPresetId: 'flat',
-  eqBands: [0, 0, 0, 0, 0],
+  eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   sleepTimerRemainingSec: null,
   isBackgroundAudioEnabled: false,
 
@@ -245,6 +250,23 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   toggleBackgroundAudio: () =>
     set((state) => ({ isBackgroundAudioEnabled: !state.isBackgroundAudioEnabled })),
+
+  setDecoderMode: (decoderMode) => set({ decoderMode }),
+  setBackgroundAudio: (isBackgroundAudioEnabled) => set({ isBackgroundAudioEnabled }),
+  enqueue: (video) =>
+    set((state) =>
+      state.playlist.some((v) => v.id === video.id) ? state : { playlist: [...state.playlist, video] }
+    ),
+  removeFromQueue: (id) =>
+    set((state) => ({ playlist: state.playlist.filter((v) => v.id !== id) })),
+  moveInQueue: (from, to) =>
+    set((state) => {
+      if (to < 0 || to >= state.playlist.length || from === to) return state;
+      const next = [...state.playlist];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return { playlist: next };
+    }),
 
   playNextInQueue: () => {
     const { activeVideo, playlist } = get();

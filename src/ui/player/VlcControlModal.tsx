@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Linking,
   Modal,
@@ -11,13 +11,18 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { usePlayerStore } from '../../store/usePlayerStore';
+import type { VLCPlayerRef, VLCPlayerTracks } from '@lunarr/vlc-player';
 import { SubtitleService } from '../../services/subtitle.service';
-import { GlassPanel } from '../common/GlassPanel';
-import { EQ_FREQUENCIES, EQ_PRESETS, THEME } from '../../core/constants/theme';
+import { SurfaceCard } from '../common/SurfaceCard';
+import { EQ_FREQUENCIES, EQ_PRESETS } from '../../core/constants/theme';
+import { LIGHT_THEME as THEME } from '../../core/constants/lightTheme';
 
 interface VlcControlModalProps {
   visible: boolean;
   onClose: () => void;
+  playerRef: React.RefObject<VLCPlayerRef | null>;
+  nativeTracks: VLCPlayerTracks | null;
+  onSelectNativeSubtitle: (trackId: number) => void;
 }
 
 const SPEED_PRESETS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0];
@@ -25,7 +30,9 @@ const SLEEP_OPTIONS = [null, 15, 30, 45, 60];
 const GITHUB_PROFILE_URL = 'https://github.com/JoeBuildsThings';
 const GITHUB_REPO_URL = 'https://github.com/JoeBuildsThings/chrono-video-player';
 
-export const VlcControlModal: React.FC<VlcControlModalProps> = ({ visible, onClose }) => {
+export const VlcControlModal: React.FC<VlcControlModalProps> = ({
+  visible, onClose, playerRef, nativeTracks, onSelectNativeSubtitle,
+}) => {
   const [activeTab, setActiveTab] = useState<'audio' | 'subtitles' | 'tools'>('audio');
 
   const {
@@ -52,6 +59,20 @@ export const VlcControlModal: React.FC<VlcControlModalProps> = ({ visible, onClo
     setSleepTimer,
     toggleBackgroundAudio,
   } = usePlayerStore();
+
+  useEffect(() => {
+    if (!visible || !playerRef.current) return;
+    try {
+      const player = playerRef.current;
+      player.setEqualizerEnabled(eqBands.some((gain) => gain !== 0));
+      player.setEqualizerPreamp(0);
+      player.setEqualizerBandGains(eqBands.map((gain) => String(gain)).join(','));
+      player.setAudioDelay(audioOffsetMs * 1000);
+      player.setSubtitleDelay(subtitleOffsetMs * 1000);
+    } catch {
+      // Native controls can be unavailable briefly while the player is loading.
+    }
+  }, [visible, playerRef, eqBands, audioOffsetMs, subtitleOffsetMs]);
 
   const handleLoadExternalSubtitle = async () => {
     try {
@@ -87,7 +108,7 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <GlassPanel style={styles.sheet} intensity={55} heavy activeBorder>
+        <SurfaceCard style={styles.sheet} intensity={55} heavy activeBorder>
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <Ionicons name="options-outline" size={20} color={THEME.colors.accentCyan} />
@@ -131,7 +152,7 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
             {activeTab === 'audio' && (
               <View style={styles.section}>
                 <Text style={styles.label}>
-                  VLC SOFTWARE PRE-AMP BOOST: {Math.round(volumeBoost * 100)}%
+                  PLAYER VOLUME BOOST: {Math.round(volumeBoost * 100)}%
                 </Text>
                 <View style={styles.boostRow}>
                   {[0.5, 1.0, 1.25, 1.5, 2.0].map((val) => (
@@ -148,6 +169,23 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                     </TouchableOpacity>
                   ))}
                 </View>
+
+                {nativeTracks && nativeTracks.audio.length > 0 && (
+                  <>
+                    <Text style={styles.label}>AUDIO TRACK</Text>
+                    <View style={styles.boostRow}>
+                      {nativeTracks.audio.map((track) => (
+                        <TouchableOpacity
+                          key={track.id}
+                          style={[styles.chip, nativeTracks.audioIndex === track.id && styles.chipActive]}
+                          onPress={() => playerRef.current?.selectAudioTrack(track.id)}
+                        >
+                          <Text style={styles.chipText}>{track.name}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
+                )}
 
                 <Text style={styles.label}>EQUALIZER PRESETS</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -167,8 +205,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   </View>
                 </ScrollView>
 
-                <View style={styles.eqBandsContainer}>
-                  {EQ_FREQUENCIES.map((freq, idx) => (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={styles.eqBandsContainer}>
+                    {EQ_FREQUENCIES.map((freq, idx) => (
                     <View key={freq} style={styles.eqColumn}>
                       <TouchableOpacity
                         style={styles.eqStepBtn}
@@ -187,8 +226,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                       </TouchableOpacity>
                       <Text style={styles.eqFreq}>{freq}</Text>
                     </View>
-                  ))}
-                </View>
+                    ))}
+                  </View>
+                </ScrollView>
 
                 <Text style={styles.label}>
                   AUDIO TRACK SYNC OFFSET: {audioOffsetMs >= 0 ? `+${audioOffsetMs}` : audioOffsetMs} ms
@@ -223,7 +263,7 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                     style={styles.primaryActionBtn}
                     onPress={handleLoadExternalSubtitle}
                   >
-                    <Ionicons name="document-text-outline" size={16} color={THEME.colors.textPrimary} />
+                    <Ionicons name="document-text-outline" size={16} color="#FFFFFF" />
                     <Text style={styles.primaryActionText}>Load .SRT / .VTT File</Text>
                   </TouchableOpacity>
 
@@ -235,10 +275,33 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   </TouchableOpacity>
                 </View>
 
-                <Text style={styles.label}>ACTIVE SUBTITLE TRACK</Text>
+                {nativeTracks && nativeTracks.subtitle.length > 0 && (
+                  <>
+                    <Text style={styles.label}>EMBEDDED SUBTITLES</Text>
+                    <View style={styles.boostRow}>
+                      <TouchableOpacity
+                        style={[styles.chip, nativeTracks.subtitleIndex === -1 && activeSubtitleId === null && styles.chipActive]}
+                        onPress={() => onSelectNativeSubtitle(-1)}
+                      >
+                        <Text style={styles.chipText}>Off</Text>
+                      </TouchableOpacity>
+                      {nativeTracks.subtitle.map((track) => (
+                        <TouchableOpacity
+                          key={track.id}
+                          style={[styles.chip, nativeTracks.subtitleIndex === track.id && activeSubtitleId === null && styles.chipActive]}
+                          onPress={() => onSelectNativeSubtitle(track.id)}
+                        >
+                          <Text style={styles.chipText}>{track.name}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
+                )}
+
+                <Text style={styles.label}>EXTERNAL SUBTITLE FILES</Text>
                 <View style={styles.boostRow}>
                   <TouchableOpacity
-                    style={[styles.chip, activeSubtitleId === null && styles.chipActive]}
+                    style={[styles.chip, activeSubtitleId === null && (!nativeTracks || nativeTracks.subtitleIndex === -1) && styles.chipActive]}
                     onPress={() => selectSubtitleTrack(null)}
                   >
                     <Text style={styles.chipText}>Disabled</Text>
@@ -419,7 +482,7 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </GlassPanel>
+        </SurfaceCard>
       </View>
     </Modal>
   );
@@ -473,7 +536,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: THEME.radius.md,
-    backgroundColor: 'rgba(4, 8, 18, 0.6)',
+    backgroundColor: '#F5F7FA',
     borderWidth: 1,
     borderColor: THEME.colors.borderSubtle,
     alignItems: 'center',
@@ -519,13 +582,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: THEME.radius.md,
-    backgroundColor: 'rgba(4, 8, 18, 0.65)',
+    backgroundColor: '#F5F7FA',
     borderWidth: 1,
     borderColor: THEME.colors.borderSpecular,
   },
   chipActive: {
-    backgroundColor: THEME.colors.accentCobalt,
-    borderColor: THEME.colors.accentCyan,
+    backgroundColor: 'rgba(37, 99, 235, 0.12)',
+    borderColor: THEME.colors.accentCobalt,
   },
   chipBoostWarning: {
     borderColor: THEME.colors.statusWarning,
@@ -538,7 +601,7 @@ const styles = StyleSheet.create({
   eqBandsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(4, 8, 18, 0.65)',
+    backgroundColor: '#F5F7FA',
     padding: THEME.spacing.md,
     borderRadius: THEME.radius.md,
     borderWidth: 1,
@@ -602,7 +665,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.accentCyan,
   },
   primaryActionText: {
-    color: THEME.colors.textPrimary,
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -625,7 +688,7 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.md,
     padding: THEME.spacing.md,
     borderRadius: THEME.radius.md,
-    backgroundColor: 'rgba(4, 8, 18, 0.65)',
+    backgroundColor: '#F5F7FA',
     borderWidth: 1,
     borderColor: THEME.colors.borderSpecular,
     marginTop: 6,
@@ -667,7 +730,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: 10,
     borderRadius: THEME.radius.md,
-    backgroundColor: 'rgba(4, 8, 18, 0.8)',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: THEME.colors.borderSpecular,
   },

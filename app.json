@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#040812"
+      "backgroundColor": "#000000"
     },
     "ios": {
       "supportsTablet": true,
@@ -19,20 +19,23 @@
       }
     },
     "android": {
-      "backgroundColor": "#040812",
+      "backgroundColor": "#000000",
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#040812",
+        "backgroundColor": "#000000",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "permissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.WRITE_SETTINGS"
+        "android.permission.INTERNET"
       ],
-      "package": "com.joebuildsthings.chronoplayer"
+      "package": "com.joebuildsthings.chronoplayer",
+      "blockedPermissions": [
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -46,7 +49,8 @@
           "isAccessMediaLocationEnabled": true
         }
       ],
-      "expo-screen-orientation"
+      "expo-screen-orientation",
+      "./plugins/withNewPipeSupport"
     ]
   }
 }

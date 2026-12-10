@@ -8,6 +8,9 @@ on:
       - "**.md"
       - LICENSE
       - ".claude/**"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -22,7 +25,7 @@ env:
 
 jobs:
   build-android:
-    name: Compile Standalone Android APK
+    name: Compile and sign Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -64,7 +67,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json', 'modules/**/build.gradle') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
@@ -75,8 +78,30 @@ jobs:
           printf '\norg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m\n' >> gradle.properties
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
 
-      - name: Rename APK for Release
-        run: cp android/app/build/outputs/apk/release/app-release.apk "./${APK_NAME}"
+      - name: Sign APK with release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Release keystore secrets are not set, so this APK keeps the debug signature."
+            cp "$APK" "./${APK_NAME}"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/release.jks" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass env:KEY_PASSWORD \
+            --out "./${APK_NAME}" "$APK"
+          echo "Signing certificate:"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "./${APK_NAME}" | grep -E "certificate (DN|SHA-256 digest|SHA-1 digest)" || true
+          rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -86,10 +111,14 @@ jobs:
           if-no-files-found: error
 
       - name: Publish to GitHub Releases
-        if: github.ref == 'refs/heads/main'
+        # main publishes the real release; a manual run from any other branch
+        # publishes a pre-release so a test build has a direct download link.
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Chrono Player v1.0.${{ github.run_number }}
-          body: "Standalone Android APK built by GitHub Actions. Download the APK file below, then install it on your Android device."
+          tag_name: ${{ github.ref == 'refs/heads/main' && format('v1.0.{0}', github.run_number) || format('test-{0}', github.run_number) }}
+          name: ${{ github.ref == 'refs/heads/main' && format('Chrono Player v1.0.{0}', github.run_number) || format('Chrono Player test build {0}', github.run_number) }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          target_commitish: ${{ github.sha }}
+          body: "Signed Android APK built by GitHub Actions. Download the APK below and install it on your Android phone."
           files: ${{ env.APK_NAME }}
