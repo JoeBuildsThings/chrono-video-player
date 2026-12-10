@@ -40,7 +40,7 @@ Chrono uses the native LibVLC engine through @lunarr/vlc-player, rather than Exp
 
 ## Privacy
 
-Chrono has no account system, ads, or analytics. Watch history and preferences are stored on the device. When you play a stream, your device connects to the host you selected.
+Chrono has no account system, ads, or analytics. Watch history and preferences are stored on the device. When you play a stream, your device connects to the host you selected. When you paste a YouTube link, Chrono contacts YouTube directly to read that video's details and streams; YouTube sees your IP address as it would in a browser. Nothing is sent anywhere else.
 
 ## Install
 

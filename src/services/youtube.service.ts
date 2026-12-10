@@ -28,12 +28,13 @@ export async function resolveYouTube(url: string): Promise<YouTubeInfo> {
   return { ...raw, sourceUrl: url.trim(), qualities };
 }
 
-/** Prefer mp4 (H.264) for hardware decoding on modest phones; fall back to anything. */
+/** Highest stream within the cap, preferring H.264 for hardware decoding on modest phones. */
 function pick(list: RawStream[], maxHeight: number): RawStream | undefined {
   const fitting = list.filter((s) => (s.height ?? 0) <= maxHeight).sort((a, b) => (b.height ?? 0) - (a.height ?? 0));
   if (!fitting.length) return undefined;
-  const top = fitting[0].height;
-  return fitting.find((s) => s.height === top && s.format === 'mp4') ?? fitting[0];
+  // H.264 decodes in hardware on almost every phone; AV1 and VP9 often fall back to software.
+  const isAvc = (s: RawStream) => (s.codec ?? '').startsWith('avc1');
+  return fitting.find(isAvc) ?? fitting.find((s) => s.format === 'mp4') ?? fitting[0];
 }
 
 function bestAudio(list: RawStream[]): RawStream | undefined {

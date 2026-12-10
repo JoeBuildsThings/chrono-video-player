@@ -34,7 +34,10 @@ export default function App() {
   // Android back: leave inner tabs for Library before exiting.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (activeVideo && !isMinimized) return false;
+      if (activeVideo && !isMinimized) {
+        usePlayerStore.getState().minimizePlayer();
+        return true;
+      }
       if (tab !== 'library') {
         setTab('library');
         return true;

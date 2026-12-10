@@ -5,6 +5,7 @@ export interface RawStream {
   height?: number;
   bitrate?: number;
   format?: string | null;
+  codec?: string | null;
 }
 
 export interface RawYouTubeInfo {

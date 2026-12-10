@@ -27,11 +27,11 @@ class ChronoYoutubeModule : Module() {
 
       val muxed = info.videoStreams
         .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-        .map { mapOf("url" to it.content, "height" to it.height, "format" to it.format?.suffix) }
+        .map { mapOf("url" to it.content, "height" to it.height, "format" to it.format?.suffix, "codec" to it.codec) }
 
       val videoOnly = info.videoOnlyStreams
         .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-        .map { mapOf("url" to it.content, "height" to it.height, "format" to it.format?.suffix) }
+        .map { mapOf("url" to it.content, "height" to it.height, "format" to it.format?.suffix, "codec" to it.codec) }
 
       val audio = info.audioStreams
         .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
