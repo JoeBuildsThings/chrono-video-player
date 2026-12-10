@@ -3,15 +3,30 @@ const path = require('path');
 const { withAppBuildGradle, withProjectBuildGradle, withDangerousMod } = require('expo/config-plugins');
 
 const PROGUARD_RULES = `
-# NewPipeExtractor and the Rhino JS engine it uses to read YouTube's player code
--keep class org.mozilla.javascript.** { *; }
--keep class org.mozilla.classfile.ClassFileWriter
--dontwarn org.mozilla.javascript.tools.**
-# Rhino references desktop JavaBeans and scripting APIs that Android does not ship
--dontwarn java.beans.**
--dontwarn javax.script.**
+# Rules for NewPipeExtractor, taken from the NewPipe app (app/proguard-rules.pro)
 -keep class org.schabi.newpipe.extractor.** { *; }
--dontwarn org.schabi.newpipe.extractor.**
+-keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+# Rhino and the Rhino script engine, used to read YouTube's player code
+-keep class org.mozilla.javascript.* { *; }
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.javascript.engine.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-dontwarn org.mozilla.javascript.JavaToJSONConverters
+-dontwarn org.mozilla.javascript.tools.**
+-keep class javax.script.** { *; }
+-dontwarn javax.script.**
+-keep class jdk.dynalink.** { *; }
+-dontwarn jdk.dynalink.**
+-dontwarn java.beans.**
+# OkHttp
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keepclassmembers class * implements java.io.Serializable {
+    static final long serialVersionUID;
+    !static !transient <fields>;
+    private void writeObject(java.io.ObjectOutputStream);
+    private void readObject(java.io.ObjectInputStream);
+}
 `;
 
 /** NewPipeExtractor needs core library desugaring (nio flavour) on Android below 13, and JitPack. */
