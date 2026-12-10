@@ -302,12 +302,13 @@ export const VideoPlayerScreen: React.FC = () => {
 
   const vlcSource = useMemo(() => {
     if (!activeVideo) return undefined;
+    // HW+ decodes and renders on the GPU, HW decodes in hardware only, SW is software.
     const hwDecoderEnabled =
       decoderMode === 'SW'
         ? VLCHardwareDecoder.Disabled
         : decoderMode === 'HW'
-        ? VLCHardwareDecoder.Full
-        : VLCHardwareDecoder.Automatic;
+        ? VLCHardwareDecoder.DecodeOnly
+        : VLCHardwareDecoder.Full;
 
     return {
       uri: activeVideo.uri,
@@ -798,7 +799,7 @@ export const VideoPlayerScreen: React.FC = () => {
             cycleDecoderMode();
           }}
         >
-          <Text style={ps.errorBtnText}>Try {decoderMode === 'AUTO' ? 'HW' : decoderMode === 'HW' ? 'SW' : 'Auto'}</Text>
+          <Text style={ps.errorBtnText}>Try {decoderMode === 'HW+' ? 'HW' : decoderMode === 'HW' ? 'SW' : 'HW+'}</Text>
         </TouchableOpacity>
       </View>
     </View>

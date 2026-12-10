@@ -1,6 +1,7 @@
 export type PermissionStatusType = 'undetermined' | 'granted' | 'denied' | 'blocked';
 
-export type DecoderMode = 'AUTO' | 'HW' | 'SW';
+/** HW+: hardware decode and GPU render. HW: hardware decode, software render. SW: software only. */
+export type DecoderMode = 'HW+' | 'HW' | 'SW';
 
 export type AspectRatioMode = 'FIT' | 'FILL' | 'STRETCH' | '16:9' | '4:3';
 

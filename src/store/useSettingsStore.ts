@@ -25,7 +25,7 @@ const DEFAULTS: SettingsValues = {
   defaultSpeed: 1,
   resumePosition: true,
   backgroundAudio: false,
-  defaultDecoder: 'AUTO',
+  defaultDecoder: 'HW+',
   subtitleSize: 'M',
 };
 
@@ -36,6 +36,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     try {
       const raw = await AsyncStorage.getItem(KEY);
       const saved = raw ? (JSON.parse(raw) as Partial<SettingsValues>) : {};
+      // Older builds stored 'AUTO'; map anything unknown to the new default.
+      if (saved.defaultDecoder && !['HW+', 'HW', 'SW'].includes(saved.defaultDecoder)) {
+        saved.defaultDecoder = 'HW+';
+      }
       set({ ...DEFAULTS, ...saved, hydrated: true });
     } catch {
       set({ hydrated: true });

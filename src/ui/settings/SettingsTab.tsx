@@ -80,9 +80,9 @@ export const SettingsTab: React.FC = () => {
             value={s.defaultDecoder}
             onChange={(v) => s.update({ defaultDecoder: v })}
             options={[
-              { value: 'AUTO', label: 'Auto' },
-              { value: 'HW', label: 'Hardware' },
-              { value: 'SW', label: 'Software' },
+              { value: 'HW+', label: 'HW+' },
+              { value: 'HW', label: 'HW' },
+              { value: 'SW', label: 'SW' },
             ]}
           />
         </Row>
