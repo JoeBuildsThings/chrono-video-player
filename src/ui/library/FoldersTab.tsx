@@ -30,7 +30,13 @@ export const FoldersTab: React.FC = () => {
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
         ListHeaderComponent={
           <View>
-            <Pressable style={[pillStyles.iconBtn, { marginLeft: 20, marginTop: 16 }]} onPress={() => setOpen(null)} accessibilityLabel="Back">
+            <Pressable
+              style={[pillStyles.iconBtn, { marginLeft: 20, marginTop: 16 }]}
+              hitSlop={2}
+              onPress={() => setOpen(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Back to folders"
+            >
               <Ionicons name="arrow-back" size={20} color={C.fg} />
             </Pressable>
             <ScreenHeader title={current.name} subtitle={`${current.videoCount} videos · ${totalTime(current)}`} />
@@ -38,7 +44,12 @@ export const FoldersTab: React.FC = () => {
         }
         renderItem={({ item: v }) => (
           <View style={styles.row}>
-            <Pressable style={styles.rowMain} onPress={() => openWithDefaults(v, current.videos)}>
+            <Pressable
+              style={styles.rowMain}
+              onPress={() => openWithDefaults(v, current.videos)}
+              accessibilityRole="button"
+              accessibilityLabel={`Play ${v.title}`}
+            >
               <Thumb uri={v.uri} style={styles.thumb} duration={clock(v.duration)} />
               <View style={{ flex: 1 }}>
                 <Text style={T.body} numberOfLines={2}>
@@ -47,7 +58,13 @@ export const FoldersTab: React.FC = () => {
                 <Text style={[T.meta, { marginTop: 4 }]}>{resolutionLabel(v)}</Text>
               </View>
             </Pressable>
-            <Pressable style={styles.iconHit} onPress={() => enqueue(v)} accessibilityLabel={`Queue ${v.title}`}>
+            <Pressable
+              style={styles.iconHit}
+              hitSlop={2}
+              onPress={() => enqueue(v)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${v.title} to queue`}
+            >
               <Ionicons name="add-circle-outline" size={22} color={C.faint} />
             </Pressable>
           </View>
@@ -69,7 +86,12 @@ export const FoldersTab: React.FC = () => {
         </View>
       }
       renderItem={({ item: f }) => (
-        <Pressable style={styles.folder} onPress={() => setOpen(f)}>
+        <Pressable
+          style={styles.folder}
+          onPress={() => setOpen(f)}
+          accessibilityRole="button"
+          accessibilityLabel={`Open folder ${f.name}`}
+        >
           <Thumb uri={f.videos[0]?.uri} style={styles.cover} radius={16} />
           <View style={{ flex: 1 }}>
             <Text style={styles.folderName} numberOfLines={1}>

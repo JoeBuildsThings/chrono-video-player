@@ -114,7 +114,13 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
               <Ionicons name="options-outline" size={20} color={THEME.colors.accentCyan} />
               <Text style={styles.headerTitle}>VLC / MX ENGINE SETTINGS</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close settings"
+            >
               <Ionicons name="close" size={20} color={THEME.colors.textPrimary} />
             </TouchableOpacity>
           </View>
@@ -123,6 +129,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
             <TouchableOpacity
               style={[styles.tabPill, activeTab === 'audio' && styles.tabPillActive]}
               onPress={() => setActiveTab('audio')}
+              hitSlop={{ top: 7, bottom: 7 }}
+              accessibilityRole="tab"
+              accessibilityLabel="Audio and equaliser tab"
+              accessibilityState={{ selected: activeTab === 'audio' }}
             >
               <Text style={[styles.tabText, activeTab === 'audio' && styles.tabTextActive]}>
                 Audio & 200% EQ
@@ -132,6 +142,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
             <TouchableOpacity
               style={[styles.tabPill, activeTab === 'subtitles' && styles.tabPillActive]}
               onPress={() => setActiveTab('subtitles')}
+              hitSlop={{ top: 7, bottom: 7 }}
+              accessibilityRole="tab"
+              accessibilityLabel="Subtitles tab"
+              accessibilityState={{ selected: activeTab === 'subtitles' }}
             >
               <Text style={[styles.tabText, activeTab === 'subtitles' && styles.tabTextActive]}>
                 Subtitles ({subtitleTracks.length})
@@ -141,6 +155,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
             <TouchableOpacity
               style={[styles.tabPill, activeTab === 'tools' && styles.tabPillActive]}
               onPress={() => setActiveTab('tools')}
+              hitSlop={{ top: 7, bottom: 7 }}
+              accessibilityRole="tab"
+              accessibilityLabel="Speed and info tab"
+              accessibilityState={{ selected: activeTab === 'tools' }}
             >
               <Text style={[styles.tabText, activeTab === 'tools' && styles.tabTextActive]}>
                 Speed & Info
@@ -164,6 +182,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                         val > 1.0 && styles.chipBoostWarning,
                       ]}
                       onPress={() => setVolumeBoost(val)}
+                      hitSlop={{ top: 8, bottom: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Volume boost ${Math.round(val * 100)} percent`}
+                      accessibilityState={{ selected: Math.abs(volumeBoost - val) < 0.05 }}
                     >
                       <Text style={styles.chipText}>{Math.round(val * 100)}%</Text>
                     </TouchableOpacity>
@@ -179,6 +201,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                           key={track.id}
                           style={[styles.chip, nativeTracks.audioIndex === track.id && styles.chipActive]}
                           onPress={() => playerRef.current?.selectAudioTrack(track.id)}
+                          hitSlop={{ top: 8, bottom: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Audio track ${track.name}`}
+                          accessibilityState={{ selected: nativeTracks.audioIndex === track.id }}
                         >
                           <Text style={styles.chipText}>{track.name}</Text>
                         </TouchableOpacity>
@@ -198,6 +224,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                           activeEqPresetId === preset.id && styles.chipActive,
                         ]}
                         onPress={() => setEqPreset(preset.id, [...preset.bands])}
+                        hitSlop={{ top: 8, bottom: 8 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Equaliser preset ${preset.name}`}
+                        accessibilityState={{ selected: activeEqPresetId === preset.id }}
                       >
                         <Text style={styles.chipText}>{preset.name}</Text>
                       </TouchableOpacity>
@@ -212,6 +242,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                       <TouchableOpacity
                         style={styles.eqStepBtn}
                         onPress={() => setEqBandGain(idx, eqBands[idx] + 2)}
+                        hitSlop={{ top: 11, bottom: 11, left: 9, right: 9 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Increase ${freq} band`}
                       >
                         <Ionicons name="add" size={14} color={THEME.colors.accentCyan} />
                       </TouchableOpacity>
@@ -221,6 +254,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                       <TouchableOpacity
                         style={styles.eqStepBtn}
                         onPress={() => setEqBandGain(idx, eqBands[idx] - 2)}
+                        hitSlop={{ top: 11, bottom: 11, left: 9, right: 9 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Decrease ${freq} band`}
                       >
                         <Ionicons name="remove" size={14} color={THEME.colors.textSecondary} />
                       </TouchableOpacity>
@@ -237,18 +273,27 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => adjustAudioOffset(-50)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Audio delay minus 50 milliseconds"
                   >
                     <Text style={styles.stepBtnText}>-50 ms</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => adjustAudioOffset(-audioOffsetMs)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Reset audio offset"
                   >
                     <Text style={styles.stepBtnText}>Reset (0 ms)</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => adjustAudioOffset(50)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Audio delay plus 50 milliseconds"
                   >
                     <Text style={styles.stepBtnText}>+50 ms</Text>
                   </TouchableOpacity>
@@ -262,6 +307,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   <TouchableOpacity
                     style={styles.primaryActionBtn}
                     onPress={handleLoadExternalSubtitle}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Load subtitle file"
                   >
                     <Ionicons name="document-text-outline" size={16} color="#FFFFFF" />
                     <Text style={styles.primaryActionText}>Load .SRT / .VTT File</Text>
@@ -270,6 +318,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   <TouchableOpacity
                     style={styles.secondaryActionBtn}
                     onPress={handleInjectDemoSubtitle}
+                    hitSlop={{ top: 8, bottom: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Load test track"
                   >
                     <Text style={styles.secondaryActionText}>Load Test Track</Text>
                   </TouchableOpacity>
@@ -282,6 +333,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                       <TouchableOpacity
                         style={[styles.chip, nativeTracks.subtitleIndex === -1 && activeSubtitleId === null && styles.chipActive]}
                         onPress={() => onSelectNativeSubtitle(-1)}
+                        hitSlop={{ top: 8, bottom: 8 }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Subtitles off"
+                        accessibilityState={{ selected: nativeTracks.subtitleIndex === -1 && activeSubtitleId === null }}
                       >
                         <Text style={styles.chipText}>Off</Text>
                       </TouchableOpacity>
@@ -290,6 +345,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                           key={track.id}
                           style={[styles.chip, nativeTracks.subtitleIndex === track.id && activeSubtitleId === null && styles.chipActive]}
                           onPress={() => onSelectNativeSubtitle(track.id)}
+                          hitSlop={{ top: 8, bottom: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Subtitle track ${track.name}`}
+                          accessibilityState={{ selected: nativeTracks.subtitleIndex === track.id && activeSubtitleId === null }}
                         >
                           <Text style={styles.chipText}>{track.name}</Text>
                         </TouchableOpacity>
@@ -303,6 +362,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   <TouchableOpacity
                     style={[styles.chip, activeSubtitleId === null && (!nativeTracks || nativeTracks.subtitleIndex === -1) && styles.chipActive]}
                     onPress={() => selectSubtitleTrack(null)}
+                    hitSlop={{ top: 8, bottom: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Disable loaded subtitles"
+                    accessibilityState={{ selected: activeSubtitleId === null }}
                   >
                     <Text style={styles.chipText}>Disabled</Text>
                   </TouchableOpacity>
@@ -311,6 +374,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                       key={t.id}
                       style={[styles.chip, activeSubtitleId === t.id && styles.chipActive]}
                       onPress={() => selectSubtitleTrack(t.id)}
+                      hitSlop={{ top: 8, bottom: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Loaded subtitle ${t.name}`}
+                      accessibilityState={{ selected: activeSubtitleId === t.id }}
                     >
                       <Text style={styles.chipText}>
                         {t.name} ({t.cues.length} cues)
@@ -326,18 +393,27 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => adjustSubtitleOffset(-50)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Subtitles earlier by 50 milliseconds"
                   >
                     <Text style={styles.stepBtnText}>-50 ms (Earlier)</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => adjustSubtitleOffset(-subtitleOffsetMs)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Reset subtitle offset"
                   >
                     <Text style={styles.stepBtnText}>0 ms</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => adjustSubtitleOffset(50)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Subtitles later by 50 milliseconds"
                   >
                     <Text style={styles.stepBtnText}>+50 ms (Later)</Text>
                   </TouchableOpacity>
@@ -348,18 +424,27 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => setSubtitleFontSize(subtitleFontSize - 2)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease subtitle size"
                   >
                     <Text style={styles.stepBtnText}>A-</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => setSubtitleFontSize(18)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Reset subtitle size"
                   >
                     <Text style={styles.stepBtnText}>Default (18px)</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => setSubtitleFontSize(subtitleFontSize + 2)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase subtitle size"
                   >
                     <Text style={styles.stepBtnText}>A+</Text>
                   </TouchableOpacity>
@@ -374,18 +459,27 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => setPlaybackSpeed(playbackSpeed - 0.05)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease speed by 0.05"
                   >
                     <Text style={styles.stepBtnText}>-0.05x</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => setPlaybackSpeed(1.0)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Reset speed to 1.00"
                   >
                     <Text style={styles.stepBtnText}>Reset 1.00x</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.stepButton}
                     onPress={() => setPlaybackSpeed(playbackSpeed + 0.05)}
+                    hitSlop={{ top: 6, bottom: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase speed by 0.05"
                   >
                     <Text style={styles.stepBtnText}>+0.05x</Text>
                   </TouchableOpacity>
@@ -400,6 +494,10 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                         Math.abs(playbackSpeed - spd) < 0.02 && styles.chipActive,
                       ]}
                       onPress={() => setPlaybackSpeed(spd)}
+                      hitSlop={{ top: 8, bottom: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Speed ${spd} times`}
+                      accessibilityState={{ selected: Math.abs(playbackSpeed - spd) < 0.02 }}
                     >
                       <Text style={styles.chipText}>{spd}x</Text>
                     </TouchableOpacity>
@@ -426,6 +524,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                           : null,
                       ]}
                       onPress={() => setSleepTimer(mins)}
+                      hitSlop={{ top: 8, bottom: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={mins === null ? 'Sleep timer off' : `Sleep timer ${mins} minutes`}
                     >
                       <Text style={styles.chipText}>{mins === null ? 'Off' : `${mins}m`}</Text>
                     </TouchableOpacity>
@@ -438,6 +539,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                     isBackgroundAudioEnabled && styles.toggleCardActive,
                   ]}
                   onPress={toggleBackgroundAudio}
+                  accessibilityRole="switch"
+                  accessibilityLabel="Background audio mode"
+                  accessibilityState={{ checked: isBackgroundAudioEnabled }}
                 >
                   <Ionicons
                     name="headset-outline"
@@ -464,6 +568,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                 style={styles.githubButton}
                 activeOpacity={0.85}
                 onPress={() => Linking.openURL(GITHUB_PROFILE_URL)}
+                hitSlop={{ top: 4, bottom: 4 }}
+                accessibilityRole="link"
+                accessibilityLabel="Open JoeBuildsThings on GitHub"
               >
                 <Ionicons name="logo-github" size={20} color={THEME.colors.textPrimary} />
                 <View style={{ flex: 1 }}>
@@ -477,6 +584,9 @@ Use the VLC Subtitle Lab to adjust sync offset in 50ms steps.`;
                 style={styles.githubRepoIconBtn}
                 activeOpacity={0.85}
                 onPress={() => Linking.openURL(GITHUB_REPO_URL)}
+                hitSlop={3}
+                accessibilityRole="link"
+                accessibilityLabel="Open source repository on GitHub"
               >
                 <Ionicons name="code-slash-outline" size={18} color={THEME.colors.accentCyan} />
               </TouchableOpacity>
@@ -610,6 +720,7 @@ const styles = StyleSheet.create({
   eqColumn: {
     alignItems: 'center',
     gap: 6,
+    marginHorizontal: 9,
   },
   eqStepBtn: {
     width: 30,

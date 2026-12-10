@@ -75,16 +75,25 @@ export const LibraryTab: React.FC = () => {
         subtitle={`${allVideos.length} videos · ${folders.length} folders`}
         trailing={
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-            <Pressable style={pillStyles.iconBtn} onPress={pickAndOpenFile} accessibilityLabel="Open file">
+            <Pressable
+              style={pillStyles.iconBtn}
+              hitSlop={2}
+              onPress={pickAndOpenFile}
+              accessibilityRole="button"
+              accessibilityLabel="Open file"
+            >
               <Ionicons name="folder-open-outline" size={20} color={C.fg} />
             </Pressable>
             <Pressable
               style={pillStyles.iconBtn}
+              hitSlop={2}
               onPress={() => {
                 if (searchOpen) setQuery('');
                 setSearchOpen(!searchOpen);
               }}
+              accessibilityRole="button"
               accessibilityLabel={searchOpen ? 'Close search' : 'Search'}
+              accessibilityState={{ expanded: searchOpen }}
             >
               <Ionicons name={searchOpen ? 'close' : 'search'} size={20} color={C.fg} />
             </Pressable>
@@ -107,7 +116,12 @@ export const LibraryTab: React.FC = () => {
 
       {browsing && hero && (
         <View style={{ marginBottom: 32 }}>
-          <Pressable style={styles.hero} onPress={() => openWithDefaults(hero, continueList)}>
+          <Pressable
+            style={styles.hero}
+            onPress={() => openWithDefaults(hero, continueList)}
+            accessibilityRole="button"
+            accessibilityLabel={`Continue watching ${hero.title}`}
+          >
             <Thumb uri={hero.uri} remote={hero.thumbnail} style={StyleSheet.absoluteFill} radius={28} />
             <View style={styles.heroScrim} />
             <View style={styles.heroText}>
@@ -131,7 +145,13 @@ export const LibraryTab: React.FC = () => {
           {moreContinue.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
               {moreContinue.map((v) => (
-                <Pressable key={v.id} style={{ width: 190 }} onPress={() => openWithDefaults(v, continueList)}>
+                <Pressable
+                  key={v.id}
+                  style={{ width: 190 }}
+                  onPress={() => openWithDefaults(v, continueList)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Continue watching ${v.title}`}
+                >
                   <Thumb uri={v.uri} style={styles.wide} radius={16} progress={progressOf(v)} />
                   <Text style={styles.cardTitle} numberOfLines={1}>
                     {v.title}
@@ -149,7 +169,13 @@ export const LibraryTab: React.FC = () => {
           <SectionTitle title="Recently added" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
             {recent.map((v) => (
-              <Pressable key={v.id} style={{ width: 150 }} onPress={() => openWithDefaults(v, recent)}>
+              <Pressable
+                key={v.id}
+                style={{ width: 150 }}
+                onPress={() => openWithDefaults(v, recent)}
+                accessibilityRole="button"
+                accessibilityLabel={`Play ${v.title}`}
+              >
                 <Thumb uri={v.uri} style={styles.poster} radius={16} duration={clock(v.duration)} />
                 <Text style={styles.cardTitle} numberOfLines={2}>
                   {v.title}
@@ -169,14 +195,19 @@ export const LibraryTab: React.FC = () => {
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable
               style={styles.sortBtn}
+              hitSlop={{ top: 8, bottom: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Sort by ${SORT_LABEL[sortField]}`}
               onPress={() => setSorting(SORTS[(SORTS.indexOf(sortField) + 1) % SORTS.length], sortOrder)}
             >
               <Text style={T.label}>{SORT_LABEL[sortField]}</Text>
             </Pressable>
             <Pressable
               style={styles.sortIcon}
+              hitSlop={8}
+              accessibilityRole="button"
               onPress={() => setSorting(sortField, sortOrder === 'asc' ? 'desc' : 'asc')}
-              accessibilityLabel={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+              accessibilityLabel={sortOrder === 'asc' ? 'Sort order ascending' : 'Sort order descending'}
             >
               <Ionicons name={sortOrder === 'asc' ? 'arrow-up' : 'arrow-down'} size={16} color={C.muted} />
             </Pressable>
@@ -187,7 +218,15 @@ export const LibraryTab: React.FC = () => {
         {['All', ...folders.map((f) => f.name)].map((name) => {
           const on = folder === name;
           return (
-            <Pressable key={name} style={[pillStyles.chip, on && pillStyles.chipActive]} onPress={() => setFolder(name)}>
+            <Pressable
+              key={name}
+              style={[pillStyles.chip, on && pillStyles.chipActive]}
+              onPress={() => setFolder(name)}
+              hitSlop={{ top: 6, bottom: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${name} folder`}
+              accessibilityState={{ selected: on }}
+            >
               <Text style={[pillStyles.chipText, on && pillStyles.chipTextActive]}>{name}</Text>
             </Pressable>
           );
@@ -219,7 +258,12 @@ export const LibraryTab: React.FC = () => {
           <Ionicons name="film-outline" size={30} color={C.muted} />
           <Text style={[T.title, { marginTop: 14 }]}>{allVideos.length ? 'Nothing matches' : 'No videos yet'}</Text>
           {!allVideos.length && (
-            <Pressable style={[pillStyles.primary, { marginTop: 20 }]} onPress={refreshLibrary}>
+            <Pressable
+              style={[pillStyles.primary, { marginTop: 20 }]}
+              onPress={refreshLibrary}
+              accessibilityRole="button"
+              accessibilityLabel="Scan again"
+            >
               <Text style={pillStyles.primaryText}>Scan again</Text>
             </Pressable>
           )}
@@ -227,7 +271,12 @@ export const LibraryTab: React.FC = () => {
       }
       renderItem={({ item: v }) => (
         <View style={styles.row}>
-          <Pressable style={styles.rowMain} onPress={() => openWithDefaults(v, visible)}>
+          <Pressable
+            style={styles.rowMain}
+            onPress={() => openWithDefaults(v, visible)}
+            accessibilityRole="button"
+            accessibilityLabel={`Play ${v.title}`}
+          >
             <Thumb uri={v.uri} style={styles.rowThumb} radius={12} duration={clock(v.duration)} progress={progressOf(v)} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={T.body} numberOfLines={2}>
@@ -241,7 +290,13 @@ export const LibraryTab: React.FC = () => {
               </Text>
             </View>
           </Pressable>
-          <Pressable style={styles.queueBtn} onPress={() => enqueue(v)} accessibilityLabel={`Queue ${v.title}`}>
+          <Pressable
+            style={styles.queueBtn}
+            hitSlop={2}
+            onPress={() => enqueue(v)}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${v.title} to queue`}
+          >
             <Ionicons name="add-circle-outline" size={22} color={C.faint} />
           </Pressable>
         </View>

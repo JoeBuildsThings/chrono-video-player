@@ -492,6 +492,8 @@ export const VideoPlayerScreen: React.FC = () => {
             style={styles.miniVideoPreview}
             activeOpacity={0.9}
             onPress={expandPlayer}
+            accessibilityRole="button"
+            accessibilityLabel="Expand player"
           >
             <VLCPlayer
               ref={videoRef}
@@ -523,7 +525,12 @@ export const VideoPlayerScreen: React.FC = () => {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.miniMetaBox} onPress={expandPlayer}>
+          <TouchableOpacity
+            style={styles.miniMetaBox}
+            onPress={expandPlayer}
+            accessibilityRole="button"
+            accessibilityLabel={`Expand player, ${activeVideo.title}`}
+          >
             <Text style={styles.miniTitle} numberOfLines={1}>
               {activeVideo.title}
             </Text>
@@ -535,7 +542,14 @@ export const VideoPlayerScreen: React.FC = () => {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.miniIconBtn} onPress={togglePlayPause}>
+          <TouchableOpacity
+            style={styles.miniIconBtn}
+            hitSlop={6}
+            onPress={togglePlayPause}
+            accessibilityRole="button"
+            accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+            accessibilityState={{ selected: isPlaying }}
+          >
             <Ionicons
               name={isPlaying ? 'pause' : 'play'}
               size={20}
@@ -543,7 +557,13 @@ export const VideoPlayerScreen: React.FC = () => {
             />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.miniIconBtn} onPress={handleExitPlayer}>
+          <TouchableOpacity
+            style={styles.miniIconBtn}
+            hitSlop={6}
+            onPress={handleExitPlayer}
+            accessibilityRole="button"
+            accessibilityLabel="Close player"
+          >
             <Ionicons name="close" size={20} color={THEME.colors.textSecondary} />
           </TouchableOpacity>
         </GlassPanel>
@@ -655,7 +675,13 @@ export const VideoPlayerScreen: React.FC = () => {
 
   const topButtons = (
     <View style={ps.topRow} pointerEvents="box-none">
-      <TouchableOpacity style={ps.round} onPress={handleMinimizeToPip} accessibilityLabel="Minimise">
+      <TouchableOpacity
+        style={ps.round}
+        hitSlop={3}
+        onPress={handleMinimizeToPip}
+        accessibilityRole="button"
+        accessibilityLabel="Minimise player"
+      >
         <Ionicons name="chevron-down" size={22} color={C.fg} />
       </TouchableOpacity>
       {landscape && (
@@ -669,14 +695,32 @@ export const VideoPlayerScreen: React.FC = () => {
         </View>
       )}
       {!landscape && <View style={{ flex: 1 }} />}
-      <TouchableOpacity style={ps.decoder} onPress={cycleDecoderMode} accessibilityLabel="Decoder">
+      <TouchableOpacity
+        style={ps.decoder}
+        hitSlop={{ top: 3, bottom: 3 }}
+        onPress={cycleDecoderMode}
+        accessibilityRole="button"
+        accessibilityLabel={`Decoder mode ${decoderMode}, tap to change`}
+      >
         <Ionicons name="hardware-chip-outline" size={16} color={C.accent} />
         <Text style={ps.decoderText}>{decoderMode}</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={ps.round} onPress={handleToggleOrientation} accessibilityLabel="Rotate">
+      <TouchableOpacity
+        style={ps.round}
+        hitSlop={3}
+        onPress={handleToggleOrientation}
+        accessibilityRole="button"
+        accessibilityLabel="Rotate screen"
+      >
         <Ionicons name={landscape ? 'phone-portrait-outline' : 'phone-landscape-outline'} size={19} color={C.fg} />
       </TouchableOpacity>
-      <TouchableOpacity style={ps.round} onPress={handleExitPlayer} accessibilityLabel="Close">
+      <TouchableOpacity
+        style={ps.round}
+        hitSlop={3}
+        onPress={handleExitPlayer}
+        accessibilityRole="button"
+        accessibilityLabel="Close player"
+      >
         <Ionicons name="close" size={21} color={C.fg} />
       </TouchableOpacity>
     </View>
@@ -684,18 +728,35 @@ export const VideoPlayerScreen: React.FC = () => {
 
   const centerTransport = (
     <View style={ps.center} pointerEvents="box-none">
-      <TouchableOpacity style={ps.skip} onPress={() => seekToMs(Math.max(0, positionMs - 10000))} accessibilityLabel="Back 10 seconds">
+      <TouchableOpacity
+        style={ps.skip}
+        onPress={() => seekToMs(Math.max(0, positionMs - 10000))}
+        accessibilityRole="button"
+        accessibilityLabel="Back 10 seconds"
+      >
         <Ionicons name="play-back" size={24} color="#FFFFFF" />
         <Text style={ps.skipText}>10</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={ps.play} onPress={togglePlayPause} activeOpacity={0.85} accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
+      <TouchableOpacity
+        style={ps.play}
+        onPress={togglePlayPause}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+        accessibilityState={{ selected: isPlaying }}
+      >
         {isBuffering ? (
           <ActivityIndicator color={C.accentInk} />
         ) : (
           <Ionicons name={isPlaying ? 'pause' : 'play'} size={32} color={C.accentInk} style={!isPlaying && { marginLeft: 4 }} />
         )}
       </TouchableOpacity>
-      <TouchableOpacity style={ps.skip} onPress={() => seekToMs(Math.min(durationMs, positionMs + 10000))} accessibilityLabel="Forward 10 seconds">
+      <TouchableOpacity
+        style={ps.skip}
+        onPress={() => seekToMs(Math.min(durationMs, positionMs + 10000))}
+        accessibilityRole="button"
+        accessibilityLabel="Forward 10 seconds"
+      >
         <Ionicons name="play-forward" size={24} color="#FFFFFF" />
         <Text style={ps.skipText}>10</Text>
       </TouchableOpacity>
@@ -706,6 +767,10 @@ export const VideoPlayerScreen: React.FC = () => {
     <View>
       <Pressable
         style={ps.trackHit}
+        hitSlop={{ top: 10, bottom: 10 }}
+        accessibilityRole="adjustable"
+        accessibilityLabel="Seek bar"
+        accessibilityValue={{ text: `${formatDurationMs(positionMs)} of ${formatDurationMs(durationMs)}` }}
         onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
         onPress={(e) => seekFromTouch(e.nativeEvent.locationX)}
       >
@@ -732,12 +797,23 @@ export const VideoPlayerScreen: React.FC = () => {
 
   const chips = (
     <View style={[ps.chips, landscape && { flexWrap: 'nowrap' }]}>
-      <TouchableOpacity style={ps.chip} onPress={toggleLock}>
+      <TouchableOpacity
+        style={ps.chip}
+        hitSlop={{ top: 4, bottom: 4 }}
+        onPress={toggleLock}
+        accessibilityRole="button"
+        accessibilityLabel="Lock controls"
+        accessibilityState={{ selected: isLocked }}
+      >
         <Ionicons name="lock-closed-outline" size={15} color={C.fg} />
         <Text style={ps.chipText}>Lock</Text>
       </TouchableOpacity>
       <TouchableOpacity
         style={[ps.chip, playbackSpeed !== 1 && ps.chipOn]}
+        hitSlop={{ top: 4, bottom: 4 }}
+        accessibilityRole="button"
+        accessibilityLabel={`Playback speed ${playbackSpeed} times, tap to change`}
+        accessibilityState={{ selected: playbackSpeed !== 1 }}
         onPress={() => setPlaybackSpeed(playbackSpeed >= 3 ? 0.5 : Number((playbackSpeed + 0.25).toFixed(2)))}
       >
         <Ionicons name="speedometer-outline" size={15} color={playbackSpeed !== 1 ? C.accentInk : C.fg} />
@@ -745,6 +821,10 @@ export const VideoPlayerScreen: React.FC = () => {
       </TouchableOpacity>
       <TouchableOpacity
         style={[ps.chip, abRepeat.pointAMs !== null && ps.chipOn]}
+        hitSlop={{ top: 4, bottom: 4 }}
+        accessibilityRole="button"
+        accessibilityLabel={`A to B repeat, ${abLabel}`}
+        accessibilityState={{ selected: abRepeat.pointAMs !== null }}
         onPress={() => {
           if (abRepeat.pointAMs === null) setABPointA(positionMs);
           else if (abRepeat.pointBMs === null) setABPointB(positionMs);
@@ -754,15 +834,34 @@ export const VideoPlayerScreen: React.FC = () => {
         <Ionicons name="repeat" size={15} color={abRepeat.pointAMs !== null ? C.accentInk : C.fg} />
         <Text style={[ps.chipText, abRepeat.pointAMs !== null && ps.chipTextOn]}>{abLabel}</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={ps.chip} onPress={cycleAspectRatio}>
+      <TouchableOpacity
+        style={ps.chip}
+        hitSlop={{ top: 4, bottom: 4 }}
+        onPress={cycleAspectRatio}
+        accessibilityRole="button"
+        accessibilityLabel={`Aspect ratio ${aspectRatio}, tap to change`}
+      >
         <Ionicons name="expand-outline" size={15} color={C.fg} />
         <Text style={ps.chipText}>{aspectRatio === 'FIT' ? 'Fit' : aspectRatio === 'FILL' ? 'Fill' : aspectRatio === 'STRETCH' ? 'Stretch' : aspectRatio}</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={ps.chip} onPress={() => setIsLabOpen(true)}>
+      <TouchableOpacity
+        style={ps.chip}
+        hitSlop={{ top: 4, bottom: 4 }}
+        onPress={() => setIsLabOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Open tracks and equaliser"
+      >
         <Ionicons name="options-outline" size={15} color={C.fg} />
         <Text style={ps.chipText}>Tracks & EQ</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={[ps.chip, isMuted && ps.chipOn]} onPress={toggleMute}>
+      <TouchableOpacity
+        style={[ps.chip, isMuted && ps.chipOn]}
+        hitSlop={{ top: 4, bottom: 4 }}
+        onPress={toggleMute}
+        accessibilityRole="button"
+        accessibilityLabel={isMuted ? 'Unmute' : 'Mute'}
+        accessibilityState={{ selected: isMuted }}
+      >
         <Ionicons name={isMuted ? 'volume-mute' : 'volume-high-outline'} size={15} color={isMuted ? C.accentInk : C.fg} />
         <Text style={[ps.chipText, isMuted && ps.chipTextOn]}>{isMuted ? 'Muted' : 'Sound'}</Text>
       </TouchableOpacity>
@@ -772,13 +871,23 @@ export const VideoPlayerScreen: React.FC = () => {
   const subtitleOverlay = activeSubtitleCue ? (
     <View style={[ps.subWrap, landscape && hudOn && { bottom: 150 }]} pointerEvents="box-none">
       <View style={ps.subPill}>
-        <TouchableOpacity onPress={() => handleSubtitleJump('prev')} hitSlop={10}>
+        <TouchableOpacity
+          onPress={() => handleSubtitleJump('prev')}
+          hitSlop={18}
+          accessibilityRole="button"
+          accessibilityLabel="Previous subtitle"
+        >
           <Ionicons name="play-skip-back" size={12} color={C.muted} />
         </TouchableOpacity>
         <Text style={[ps.subText, { fontSize: landscape ? subtitleFontSize : Math.min(subtitleFontSize, 15) }]}>
           {activeSubtitleCue.text}
         </Text>
-        <TouchableOpacity onPress={() => handleSubtitleJump('next')} hitSlop={10}>
+        <TouchableOpacity
+          onPress={() => handleSubtitleJump('next')}
+          hitSlop={18}
+          accessibilityRole="button"
+          accessibilityLabel="Next subtitle"
+        >
           <Ionicons name="play-skip-forward" size={12} color={C.muted} />
         </TouchableOpacity>
       </View>
@@ -794,6 +903,9 @@ export const VideoPlayerScreen: React.FC = () => {
         </Text>
         <TouchableOpacity
           style={ps.errorBtn}
+          hitSlop={{ top: 6, bottom: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={`Try ${decoderMode === 'HW+' ? 'HW' : decoderMode === 'HW' ? 'SW' : 'HW+'} decoder`}
           onPress={() => {
             setPlaybackError(null);
             cycleDecoderMode();
@@ -808,7 +920,13 @@ export const VideoPlayerScreen: React.FC = () => {
   const lockedOverlay =
     isHudVisible && isLocked ? (
       <View style={styles.lockedOverlay} pointerEvents="box-none">
-        <TouchableOpacity style={ps.unlock} onPress={toggleLock}>
+        <TouchableOpacity
+          style={ps.unlock}
+          hitSlop={{ top: 2, bottom: 2 }}
+          onPress={toggleLock}
+          accessibilityRole="button"
+          accessibilityLabel="Unlock controls"
+        >
           <Ionicons name="lock-open-outline" size={18} color={C.accentInk} />
           <Text style={ps.unlockText}>Unlock</Text>
         </TouchableOpacity>
@@ -878,7 +996,13 @@ export const VideoPlayerScreen: React.FC = () => {
             <View style={{ marginTop: 28 }}>
               <Text style={ps.section}>Up next</Text>
               {upNext.map((v) => (
-                <TouchableOpacity key={v.id} style={ps.next} onPress={() => openVideo(v, playlist, 0)}>
+                <TouchableOpacity
+                  key={v.id}
+                  style={ps.next}
+                  onPress={() => openVideo(v, playlist, 0)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Play ${v.title}`}
+                >
                   <Thumb uri={v.uri} remote={v.thumbnail} style={ps.nextThumb} radius={12} />
                   <View style={{ flex: 1 }}>
                     <Text style={ps.nextTitle} numberOfLines={2}>
