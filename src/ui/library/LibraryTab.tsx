@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   poster: { width: '100%', aspectRatio: 4 / 5 },
   cardTitle: { color: C.fg, fontSize: 14, fontWeight: '500', marginTop: 8, lineHeight: 19 },
   sortBtn: { height: 32, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 16 },
-  sortIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  sortIcon: { width: 32, height: 32, marginLeft: 8, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16, padding: 8 },
   rowThumb: { width: 132, aspectRatio: 16 / 9 },

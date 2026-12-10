@@ -90,6 +90,6 @@ const styles = StyleSheet.create({
   index: { width: 20, textAlign: 'center', color: C.faint, fontFamily: 'monospace', fontSize: 12 },
   playingIcon: { position: 'absolute', left: 3 },
   thumb: { width: 104, aspectRatio: 16 / 9 },
-  hit: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  hit: { width: 40, height: 44, marginHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', paddingVertical: 48, marginHorizontal: 20, borderRadius: 28, backgroundColor: C.s1 },
 });

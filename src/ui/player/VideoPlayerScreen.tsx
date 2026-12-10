@@ -768,7 +768,7 @@ export const VideoPlayerScreen: React.FC = () => {
       <Pressable
         style={ps.trackHit}
         hitSlop={{ top: 10, bottom: 10 }}
-        accessibilityRole="adjustable"
+        accessibilityRole="button"
         accessibilityLabel="Seek bar"
         accessibilityValue={{ text: `${formatDurationMs(positionMs)} of ${formatDurationMs(durationMs)}` }}
         onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
@@ -823,7 +823,13 @@ export const VideoPlayerScreen: React.FC = () => {
         style={[ps.chip, abRepeat.pointAMs !== null && ps.chipOn]}
         hitSlop={{ top: 4, bottom: 4 }}
         accessibilityRole="button"
-        accessibilityLabel={`A to B repeat, ${abLabel}`}
+        accessibilityLabel={
+          abRepeat.pointAMs === null
+            ? 'A to B repeat, set start'
+            : abRepeat.pointBMs === null
+              ? 'A to B repeat, set end'
+              : 'A to B repeat, on'
+        }
         accessibilityState={{ selected: abRepeat.pointAMs !== null }}
         onPress={() => {
           if (abRepeat.pointAMs === null) setABPointA(positionMs);
