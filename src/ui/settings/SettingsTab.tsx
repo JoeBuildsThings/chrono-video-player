@@ -7,6 +7,7 @@ import { useLibraryStore } from '../../store/useLibraryStore';
 import { DecoderMode } from '../../core/types';
 import { C, T } from '../tokens';
 import { ScreenHeader } from '../common/ScreenHeader';
+import { SPEED_PRESETS, speedLabel } from '../player/labels';
 import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 import { CrashTestTrigger } from '../../crash/CrashTestTrigger';
 
@@ -26,7 +27,14 @@ function Segmented<V extends string | number>({
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} style={[styles.segItem, on && styles.segOn]}>
+          <Pressable
+            key={String(o.value)}
+            onPress={() => onChange(o.value)}
+            style={[styles.segItem, on && styles.segOn]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={o.label}
+          >
             <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
           </Pressable>
         );
@@ -51,32 +59,35 @@ export const SettingsTab: React.FC = () => {
     <ScrollView contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}>
       <ScreenHeader title="Settings" />
 
-      <Text style={styles.group}>Playback</Text>
+      <Text style={styles.group}>Player defaults</Text>
+      <Text style={styles.note}>Every video starts with these. Changes made in the player apply to that video only.</Text>
       <View style={styles.card}>
-        <Row label="Speed" stacked>
+        <Row label="Default speed" stacked>
           <Segmented
             value={s.defaultSpeed}
             onChange={(v) => s.update({ defaultSpeed: v })}
-            options={[0.5, 1, 1.25, 1.5, 2, 3].map((v) => ({ value: v, label: `${v}x` }))}
+            options={SPEED_PRESETS.map((v) => ({ value: v as number, label: speedLabel(v) }))}
           />
         </Row>
-        <Row label="Resume position">
+        <Row label="Resume where I left off">
           <Switch
             value={s.resumePosition}
             onValueChange={(v) => s.update({ resumePosition: v })}
             trackColor={{ false: C.s3, true: C.accent }}
             thumbColor={s.resumePosition ? C.accentInk : C.muted}
+            accessibilityLabel="Resume where I left off"
           />
         </Row>
-        <Row label="Background audio">
+        <Row label="Default background play">
           <Switch
             value={s.backgroundAudio}
             onValueChange={(v) => s.update({ backgroundAudio: v })}
             trackColor={{ false: C.s3, true: C.accent }}
             thumbColor={s.backgroundAudio ? C.accentInk : C.muted}
+            accessibilityLabel="Default background play"
           />
         </Row>
-        <Row label="Decoder" stacked>
+        <Row label="Default decoder" stacked>
           <Segmented<DecoderMode>
             value={s.defaultDecoder}
             onChange={(v) => s.update({ defaultDecoder: v })}
@@ -91,7 +102,7 @@ export const SettingsTab: React.FC = () => {
 
       <Text style={styles.group}>Subtitles</Text>
       <View style={styles.card}>
-        <Row label="Size" stacked>
+        <Row label="Default subtitle size" stacked>
           <Segmented<SubtitleSize>
             value={s.subtitleSize}
             onChange={(v) => s.update({ subtitleSize: v })}
@@ -143,6 +154,7 @@ export const SettingsTab: React.FC = () => {
 
 const styles = StyleSheet.create({
   group: { color: C.muted, fontSize: 13, fontWeight: '600', marginHorizontal: 24, marginTop: 20, marginBottom: 8 },
+  note: { color: C.faint, fontSize: 12.5, lineHeight: 18, marginHorizontal: 24, marginTop: -2, marginBottom: 10 },
   card: { marginHorizontal: 16, borderRadius: 24, backgroundColor: C.s1, overflow: 'hidden' },
   row: {
     minHeight: 60,

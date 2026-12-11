@@ -810,7 +810,10 @@ export const VideoPlayerScreen: React.FC = () => {
           <CenterTransport actions={actions} compact />
         </View>
       ) : null}
-      <View style={[styles.portraitPanel, { top: videoTop + portraitVideoH }]}>
+      <View
+        style={[styles.portraitPanel, { top: videoTop + portraitVideoH }]}
+        pointerEvents={p.isLocked ? 'none' : 'auto'}
+      >
         {p.isLocked ? null : <PortraitPanel actions={actions} bottomInset={insets.bottom} />}
       </View>
       {unlockButton}
