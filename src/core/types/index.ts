@@ -1,5 +1,17 @@
 export type PermissionStatusType = 'undetermined' | 'granted' | 'denied' | 'blocked';
 
+/**
+ * How much of the video library the app may read. 'limited' is Android 14+ (and iOS) partial
+ * access, where the user picked specific videos. The media library reports granted: true for
+ * limited access, so always branch on this, not on the status alone.
+ */
+export type MediaAccessLevel = 'all' | 'limited' | 'none';
+
+export interface MediaPermissionState {
+  status: PermissionStatusType;
+  accessLevel: MediaAccessLevel;
+}
+
 /** HW+: hardware decode and GPU render. HW: hardware decode, software render. SW: software only. */
 export type DecoderMode = 'HW+' | 'HW' | 'SW';
 

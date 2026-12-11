@@ -6,6 +6,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useLibraryStore } from './src/store/useLibraryStore';
 import { usePlayerStore } from './src/store/usePlayerStore';
 import { useSettingsStore } from './src/store/useSettingsStore';
+import { useMediaLibrarySync } from './src/hooks/useMediaLibrarySync';
 import { VideoPlayerScreen } from './src/ui/player/VideoPlayerScreen';
 import { PermissionGate } from './src/ui/library/PermissionGate';
 import { LibraryTab } from './src/ui/library/LibraryTab';
@@ -25,6 +26,7 @@ export default function App() {
   const activeVideo = usePlayerStore((s) => s.activeVideo);
   const isMinimized = usePlayerStore((s) => s.isMinimized);
   const [tab, setTab] = useState<TabId>('library');
+  useMediaLibrarySync();
 
   useEffect(() => {
     void hydrate();

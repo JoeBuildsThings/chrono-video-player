@@ -29,12 +29,17 @@
       "permissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
         "android.permission.INTERNET"
       ],
       "package": "com.joebuildsthings.chronoplayer",
       "blockedPermissions": [
         "android.permission.WRITE_SETTINGS",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.MANAGE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -46,11 +51,12 @@
         {
           "photosPermission": "Allow Chrono Player to access your media files.",
           "savePhotosPermission": "Allow Chrono Player to manage video metadata.",
-          "isAccessMediaLocationEnabled": true
+          "granularPermissions": ["video"]
         }
       ],
       "expo-screen-orientation",
-      "./plugins/withNewPipeSupport"
+      "./plugins/withNewPipeSupport",
+      "./plugins/withLegacyStorageMaxSdk"
     ]
   }
 }

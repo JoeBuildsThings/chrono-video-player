@@ -1,10 +1,14 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator } from 'react-native';
+import { useLibraryStore } from '../../store/useLibraryStore';
+import { ErrorNotice } from './LibraryNotices';
 import { SurfaceCard } from '../common/SurfaceCard';
 import { LIGHT_THEME as THEME } from '../../core/constants/lightTheme';
 import { PermissionStatusType } from '../../core/types';
 import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
+import { C } from '../tokens';
 
 interface PermissionGateProps {
   status: PermissionStatusType;
@@ -20,6 +24,10 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
   onPickExternalVideo,
 }) => {
   const isBlocked = status === 'blocked';
+  // Permission and scan errors are shown as they are, never turned into "denied".
+  const error = useLibraryStore((s) => s.error);
+  const isLoading = useLibraryStore((s) => s.isLoading);
+  const retry = useLibraryStore((s) => s.retry);
 
   return (
     <View style={styles.container}>
@@ -28,69 +36,93 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
           <Ionicons name="folder-open-outline" size={38} color={THEME.colors.accentCyan} />
         </View>
 
-        <Text style={styles.title}>Media Storage Access Required</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Allow video access
+        </Text>
         <Text style={styles.subtitle}>
-          Chrono Player indexes your device folders locally to group video directories, track watch
-          progress, and load external SRT/VTT subtitle files.
+          {isBlocked
+            ? 'Access is off. Turn on Videos in settings.'
+            : 'Chrono Player lists the videos on this phone by folder.'}
         </Text>
 
         <View style={styles.featureList}>
           <View style={styles.featureRow}>
             <Ionicons name="shield-checkmark-outline" size={18} color={THEME.colors.accentElectric} />
-            <Text style={styles.featureText}>100% Local indexing — zero external telemetry</Text>
+            <Text style={styles.featureText}>Indexed on this phone only</Text>
           </View>
           <View style={styles.featureRow}>
             <Ionicons name="layers-outline" size={18} color={THEME.colors.accentElectric} />
-            <Text style={styles.featureText}>MX-style automatic folder hierarchy & resume</Text>
+            <Text style={styles.featureText}>Folders and resume</Text>
           </View>
         </View>
+
+        {error ? (
+          <ErrorNotice message={error} onRetry={() => void retry()} busy={isLoading} style={styles.error} />
+        ) : null}
 
         {isBlocked ? (
           <TouchableOpacity
             style={styles.primaryButton}
             activeOpacity={0.85}
-            onPress={() => Linking.openSettings()}
+            onPress={() => void Linking.openSettings()}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
           >
-            <Ionicons name="settings-outline" size={18} color={THEME.colors.textPrimary} />
-            <Text style={styles.primaryButtonText}>Open System Settings</Text>
+            <Ionicons name="settings-outline" size={18} color={PRIMARY_INK} />
+            <Text style={styles.primaryButtonText}>Open settings</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
             style={styles.primaryButton}
             activeOpacity={0.85}
             onPress={onRequestPermission}
+            disabled={isLoading}
+            accessibilityRole="button"
+            accessibilityLabel="Allow video access"
+            accessibilityState={{ disabled: isLoading, busy: isLoading }}
           >
-            <Ionicons name="lock-open-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.primaryButtonText}>Grant Media Access</Text>
+            {isLoading ? (
+              <ActivityIndicator color={PRIMARY_INK} size="small" />
+            ) : (
+              <Ionicons name="lock-open-outline" size={18} color={PRIMARY_INK} />
+            )}
+            <Text style={styles.primaryButtonText}>{isLoading ? 'Checking' : 'Allow access'}</Text>
           </TouchableOpacity>
         )}
 
         <View style={styles.divider} />
 
-        <Text style={styles.fallbackLabel}>Or continue without full storage indexing:</Text>
+        <Text style={styles.fallbackLabel}>Or play without access</Text>
         <View style={styles.fallbackRow}>
           <TouchableOpacity
             style={styles.secondaryButton}
             activeOpacity={0.8}
             onPress={onPickExternalVideo}
+            accessibilityRole="button"
+            accessibilityLabel="Open a video file"
           >
             <Ionicons name="document-attach-outline" size={16} color={THEME.colors.accentCyan} />
-            <Text style={styles.secondaryButtonText}>Pick Video File</Text>
+            <Text style={styles.secondaryButtonText}>Open a file</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.secondaryButton}
             activeOpacity={0.8}
             onPress={onOpenNetworkStream}
+            accessibilityRole="button"
+            accessibilityLabel="Play a network stream"
           >
             <Ionicons name="globe-outline" size={16} color={THEME.colors.accentCyan} />
-            <Text style={styles.secondaryButtonText}>Network Stream</Text>
+            <Text style={styles.secondaryButtonText}>Network stream</Text>
           </TouchableOpacity>
         </View>
       </SurfaceCard>
     </View>
   );
 };
+
+/** Dark ink on the light blue accent, matching the primary pill in tokens. */
+const PRIMARY_INK = C.accentInk;
 
 const styles = StyleSheet.create({
   container: {
@@ -134,7 +166,7 @@ const styles = StyleSheet.create({
   featureList: {
     gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.xl,
-    backgroundColor: '#F6F8FC',
+    backgroundColor: THEME.colors.glassSurfaceLight,
     padding: THEME.spacing.md,
     borderRadius: THEME.radius.md,
     borderWidth: 1,
@@ -162,9 +194,13 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.accentCyan,
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: PRIMARY_INK,
     fontSize: 15,
     fontWeight: '700',
+  },
+  error: {
+    marginHorizontal: 0,
+    marginBottom: THEME.spacing.lg,
   },
   divider: {
     height: 1,

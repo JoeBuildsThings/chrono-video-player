@@ -8,7 +8,6 @@ import {
   Text,
   TextInput,
   View,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLibraryStore } from '../../store/useLibraryStore';
@@ -20,12 +19,13 @@ import { ScreenHeader, SectionTitle, pillStyles } from '../common/ScreenHeader';
 import { clock, minutesLeft, resolutionLabel, shortDate } from '../common/format';
 import { openWithDefaults, pickAndOpenFile } from '../openVideo';
 import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
+import { LibraryLoading, LibraryNotices, LimitedAccessBanner } from './LibraryNotices';
 
 const SORTS: SortField[] = ['date', 'title', 'duration'];
 const SORT_LABEL: Record<string, string> = { date: 'Date', title: 'Name', duration: 'Length', size: 'Size' };
 
 export const LibraryTab: React.FC = () => {
-  const { allVideos, folders, historyMap, isLoading, refreshLibrary, sortField, sortOrder, setSorting } =
+  const { allVideos, folders, historyMap, isLoading, error, refreshLibrary, sortField, sortOrder, setSorting } =
     useLibraryStore();
   const enqueue = usePlayerStore((s) => s.enqueue);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -91,6 +91,7 @@ export const LibraryTab: React.FC = () => {
           </View>
         }
       />
+      <LibraryNotices />
       {searchOpen && (
         <View style={styles.searchWrap}>
           <Ionicons name="search" size={16} color={C.faint} style={{ position: 'absolute', left: 36, top: 16 }} />
@@ -196,11 +197,12 @@ export const LibraryTab: React.FC = () => {
     </View>
   );
 
-  if (isLoading && allVideos.length === 0) {
+  if (isLoading && allVideos.length === 0 && !error) {
     return (
-      <View style={{ flex: 1 }}>
+      <View style={styles.fill}>
         <ScreenHeader title="Library" />
-        <ActivityIndicator color={C.accent} style={{ marginTop: 48 }} />
+        <LimitedAccessBanner />
+        <LibraryLoading />
       </View>
     );
   }
@@ -215,15 +217,23 @@ export const LibraryTab: React.FC = () => {
       initialNumToRender={8}
       windowSize={7}
       ListEmptyComponent={
-        <View style={styles.empty}>
-          <Ionicons name="film-outline" size={30} color={C.muted} />
-          <Text style={[T.title, { marginTop: 14 }]}>{allVideos.length ? 'Nothing matches' : 'No videos yet'}</Text>
-          {!allVideos.length && (
-            <Pressable style={[pillStyles.primary, { marginTop: 20 }]} onPress={refreshLibrary}>
-              <Text style={pillStyles.primaryText}>Scan again</Text>
-            </Pressable>
-          )}
-        </View>
+        // With an error and nothing listed, the error notice in the header is the whole state.
+        error && !allVideos.length ? undefined : (
+          <View style={styles.empty}>
+            <Ionicons name="film-outline" size={30} color={C.muted} />
+            <Text style={[T.title, { marginTop: 14 }]}>{allVideos.length ? 'Nothing matches' : 'No videos yet'}</Text>
+            {!allVideos.length && (
+              <Pressable
+                style={[pillStyles.primary, { marginTop: 20 }]}
+                onPress={refreshLibrary}
+                accessibilityRole="button"
+                accessibilityLabel="Scan again"
+              >
+                <Text style={pillStyles.primaryText}>Scan again</Text>
+              </Pressable>
+            )}
+          </View>
+        )
       }
       renderItem={({ item: v }) => (
         <View style={styles.row}>
@@ -251,6 +261,7 @@ export const LibraryTab: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   searchWrap: { paddingHorizontal: 20, marginBottom: 16 },
   search: {
     height: 48,
