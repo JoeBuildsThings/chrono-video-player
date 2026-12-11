@@ -7,7 +7,7 @@ import { useLibraryStore } from '../../store/useLibraryStore';
 import { DecoderMode } from '../../core/types';
 import { C, T } from '../tokens';
 import { ScreenHeader } from '../common/ScreenHeader';
-import { TAB_BAR_SPACE } from '../shell/TabBar';
+import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 
 const GITHUB_PROFILE = 'https://github.com/JoeBuildsThings';
 
@@ -47,7 +47,7 @@ export const SettingsTab: React.FC = () => {
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}>
       <ScreenHeader title="Settings" />
 
       <Text style={styles.group}>Playback</Text>

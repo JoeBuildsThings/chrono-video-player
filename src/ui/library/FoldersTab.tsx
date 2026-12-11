@@ -9,7 +9,7 @@ import { Thumb } from '../common/Thumb';
 import { ScreenHeader, pillStyles } from '../common/ScreenHeader';
 import { clock, resolutionLabel } from '../common/format';
 import { openWithDefaults } from '../openVideo';
-import { TAB_BAR_SPACE } from '../shell/TabBar';
+import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 
 function totalTime(f: VideoFolder): string {
   const mins = Math.round(f.totalDuration / 60000);
@@ -27,7 +27,7 @@ export const FoldersTab: React.FC = () => {
       <FlatList
         data={current.videos}
         keyExtractor={(v) => v.id}
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
+        contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}
         ListHeaderComponent={
           <View>
             <Pressable style={[pillStyles.iconBtn, { marginLeft: 20, marginTop: 16 }]} onPress={() => setOpen(null)} accessibilityLabel="Back">
@@ -60,7 +60,7 @@ export const FoldersTab: React.FC = () => {
     <FlatList
       data={folders}
       keyExtractor={(f) => f.id}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
+      contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}
       ListHeaderComponent={<ScreenHeader title="Folders" subtitle={`${folders.length} folders`} />}
       ListEmptyComponent={
         <View style={styles.empty}>

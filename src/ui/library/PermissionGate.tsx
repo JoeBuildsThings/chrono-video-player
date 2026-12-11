@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SurfaceCard } from '../common/SurfaceCard';
 import { LIGHT_THEME as THEME } from '../../core/constants/lightTheme';
 import { PermissionStatusType } from '../../core/types';
+import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 
 interface PermissionGateProps {
   status: PermissionStatusType;
@@ -97,6 +98,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: THEME.spacing.xl,
+    paddingBottom: TAB_CONTENT_BOTTOM,
   },
   card: {
     width: '100%',

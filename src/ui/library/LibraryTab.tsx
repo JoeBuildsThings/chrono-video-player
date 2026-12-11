@@ -19,7 +19,7 @@ import { Thumb } from '../common/Thumb';
 import { ScreenHeader, SectionTitle, pillStyles } from '../common/ScreenHeader';
 import { clock, minutesLeft, resolutionLabel, shortDate } from '../common/format';
 import { openWithDefaults, pickAndOpenFile } from '../openVideo';
-import { TAB_BAR_SPACE } from '../shell/TabBar';
+import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 
 const SORTS: SortField[] = ['date', 'title', 'duration'];
 const SORT_LABEL: Record<string, string> = { date: 'Date', title: 'Name', duration: 'Length', size: 'Size' };
@@ -210,7 +210,7 @@ export const LibraryTab: React.FC = () => {
       data={visible}
       keyExtractor={(v) => v.id}
       ListHeaderComponent={header}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
+      contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}
       refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refreshLibrary} tintColor={C.accent} colors={[C.accent]} progressBackgroundColor={C.s2} />}
       initialNumToRender={8}
       windowSize={7}
