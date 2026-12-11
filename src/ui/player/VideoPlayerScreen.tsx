@@ -15,7 +15,7 @@ import type { VLCPlayerRef, VLCPlayerTracks, VLCProgressEvent, VLCStateChangeEve
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
-import { usePlayerStore } from '../../store/usePlayerStore';
+import { DECODER_ORDER, usePlayerStore } from '../../store/usePlayerStore';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { HardwareService } from '../../services/hardware.service';
 import { SubtitleService } from '../../services/subtitle.service';
@@ -96,7 +96,7 @@ export const VideoPlayerScreen: React.FC = () => {
     toggleMute,
     selectSubtitleTrack,
     setBrightness,
-    cycleDecoderMode,
+    setDecoderMode,
     cycleAspectRatio,
     setZoomScale,
     setABPointA,
@@ -108,6 +108,9 @@ export const VideoPlayerScreen: React.FC = () => {
     playlist,
     openVideo,
   } = usePlayerStore();
+
+  const cycleDecoderMode = () =>
+    setDecoderMode(DECODER_ORDER[(DECODER_ORDER.indexOf(decoderMode) + 1) % DECODER_ORDER.length]);
 
   const recordPlaybackProgress = useLibraryStore((s) => s.recordPlaybackProgress);
 
