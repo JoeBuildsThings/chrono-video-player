@@ -52,6 +52,7 @@ const HUD_HIDE_MS = 4000;
 const LOCK_ICON_MS = 2500;
 const TOAST_MS = 1400;
 const TOP_BAR = 56;
+const FULL_BOX = { width: '100%', height: '100%' } as const;
 
 const RESIZE: Record<string, VLCResizeMode> = {
   FIT: 'contain',
@@ -598,7 +599,8 @@ export const VideoPlayerScreen: React.FC = () => {
   const portraitVideoH = Math.round((width * 9) / 16);
   const frame = isMinimized ? { w: 96, h: 56 } : landscape ? { w: width, h: height } : { w: width, h: portraitVideoH };
   const forcedRatio = isMinimized ? undefined : ASPECT_RATIO_VALUE[p.aspectRatio];
-  const box = forcedRatio ? fitBox(frame.w, frame.h, forcedRatio) : { width: frame.w, height: frame.h };
+  // Fit, fill and stretch use the whole frame; 16:9 and 4:3 size a box the video fills.
+  const box = forcedRatio ? fitBox(frame.w, frame.h, forcedRatio) : FULL_BOX;
   const frameStyle = isMinimized
     ? styles.miniFrame
     : landscape
