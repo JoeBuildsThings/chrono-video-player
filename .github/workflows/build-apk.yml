@@ -78,6 +78,33 @@ jobs:
           printf '\norg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m\n' >> gradle.properties
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
 
+      - name: Check release permissions
+        # Reads the permissions of the built APK, which is the merged release
+        # manifest as shipped, and fails the build on a storage policy breach.
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          PERMS=$("$BUILD_TOOLS/aapt2" dump permissions "$APK")
+          echo "$PERMS"
+          fail=0
+          for p in MANAGE_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_AUDIO; do
+            if echo "$PERMS" | grep -qE "android\.permission\.$p\b"; then
+              echo "::error::$p must not be declared"; fail=1
+            fi
+          done
+          for p in READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED; do
+            if ! echo "$PERMS" | grep -qE "uses-permission.*android\.permission\.$p\b"; then
+              echo "::error::$p is missing"; fail=1
+            fi
+          done
+          for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do
+            line=$(echo "$PERMS" | grep -E "android\.permission\.$p\b" || true)
+            if [ -n "$line" ] && ! echo "$line" | grep -qE "maxSdkVersion='?32'?"; then
+              echo "::error::$p must be capped at maxSdkVersion 32"; fail=1
+            fi
+          done
+          exit $fail
+
       - name: Sign APK with release key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
