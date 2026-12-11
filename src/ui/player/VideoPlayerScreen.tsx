@@ -1,310 +1,162 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Dimensions,
-  Pressable,
-  ScaledSize,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import VLCPlayer, { VLCHardwareDecoder } from '@lunarr/vlc-player';
-import type { VLCPlayerRef, VLCPlayerTracks, VLCProgressEvent, VLCStateChangeEvent, VLCResizeMode } from '@lunarr/vlc-player';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import type {
+  VLCPlayerRef,
+  VLCPlayerSource,
+  VLCPlayerTracks,
+  VLCProgressEvent,
+  VLCResizeMode,
+  VLCSnapshotEvent,
+  VLCStateChangeEvent,
+} from '@lunarr/vlc-player';
 import { useKeepAwake } from 'expo-keep-awake';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import { DECODER_ORDER, usePlayerStore } from '../../store/usePlayerStore';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { HardwareService } from '../../services/hardware.service';
 import { SubtitleService } from '../../services/subtitle.service';
-import {
-  calculateHorizontalSeekTarget,
-  calculateVerticalSwipeValue,
-  formatDurationMs,
-  formatSignedDeltaMs,
-} from '../../engine/gesture.math';
+import { formatDurationMs } from '../../engine/gesture.math';
+import type { DecoderMode, VideoItem } from '../../core/types';
 import { GlassPanel } from '../common/GlassPanel';
-import { VlcControlModal } from './VlcControlModal';
+import { Thumb } from '../common/Thumb';
 import { THEME } from '../../core/constants/theme';
 import { C } from '../tokens';
-import { Thumb } from '../common/Thumb';
+import {
+  beginReload,
+  initialResumeState,
+  onMediaOpened,
+  onMediaProgress,
+  onUserSeek,
+  reloadTarget,
+  startTimeOption,
+  takeCarryTracks,
+  TrackChoice,
+} from './resume.logic';
+import { GestureLayer } from './GestureLayer';
+import { CenterTransport, LandscapeBottom, LeftRail, PlayerActions, PortraitChips, SheetId, TopBar } from './PlayerHud';
+import { SeekBar } from './SeekBar';
+import { DecoderSheet, SpeedSheet, TracksSheet } from './PlayerSheets';
+import { OverflowSheet } from './OverflowSheet';
+import { ASPECT_LABEL, ASPECT_RATIO_VALUE } from './labels';
+
+/** Keeps touches clear of the Android back gesture and the home bar (dp). */
+const EDGE_X = 28;
+const EDGE_Y = 28;
+const HUD_HIDE_MS = 4000;
+const LOCK_ICON_MS = 2500;
+const TOAST_MS = 1400;
+const TOP_BAR = 56;
+
+const RESIZE: Record<string, VLCResizeMode> = {
+  FIT: 'contain',
+  FILL: 'cover',
+  STRETCH: 'stretch',
+  // The fixed ratios size the box below, then the video fills that box.
+  '16:9': 'stretch',
+  '4:3': 'stretch',
+};
+
+/** libVLC draws embedded subtitles at video height / N, so a larger size means a smaller N. */
+function relFontSize(px: number): number {
+  return Math.max(6, Math.min(24, Math.round((16 * 18) / Math.max(10, px))));
+}
+
+/** Fits a forced ratio inside a frame. */
+function fitBox(frameW: number, frameH: number, ratio: number) {
+  if (frameW <= 0 || frameH <= 0) return { width: frameW, height: frameH };
+  return frameW / frameH > ratio ? { width: frameH * ratio, height: frameH } : { width: frameW, height: frameW / ratio };
+}
+
+function nextDecoder(mode: DecoderMode): DecoderMode {
+  return DECODER_ORDER[(DECODER_ORDER.indexOf(mode) + 1) % DECODER_ORDER.length];
+}
 
 export const VideoPlayerScreen: React.FC = () => {
   useKeepAwake();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const landscape = width > height;
+
+  // Narrow selection: nothing here follows the position, so progress ticks re-render
+  // only the seek bar, the subtitle line and the mini progress, not this host.
+  const p = usePlayerStore(
+    useShallow((s) => ({
+      activeVideo: s.activeVideo,
+      isMinimized: s.isMinimized,
+      isPlaying: s.isPlaying,
+      playbackSpeed: s.playbackSpeed,
+      volumeBoost: s.volumeBoost,
+      isMuted: s.isMuted,
+      decoderMode: s.decoderMode,
+      aspectRatio: s.aspectRatio,
+      zoomScale: s.zoomScale,
+      isBackgroundAudioEnabled: s.isBackgroundAudioEnabled,
+      isHudVisible: s.isHudVisible,
+      isLocked: s.isLocked,
+      subtitleOffsetMs: s.subtitleOffsetMs,
+      audioOffsetMs: s.audioOffsetMs,
+      eqBands: s.eqBands,
+      sleepActive: s.sleepTimerRemainingSec !== null,
+      activeSubtitleId: s.activeSubtitleId,
+    }))
+  );
+  const { activeVideo, isMinimized, decoderMode } = p;
 
   const videoRef = useRef<VLCPlayerRef | null>(null);
   const [nativeTracks, setNativeTracks] = useState<VLCPlayerTracks | null>(null);
-  const nativeSubtitleTrackRef = useRef<number>(-2);
+  const nativeTracksRef = useRef<VLCPlayerTracks | null>(null);
+  /** The viewer's embedded subtitle choice; -2 until the media reports one. */
+  const nativeSubtitleTrackRef = useRef(-2);
   const lastAbSeekAtRef = useRef(0);
   const lastProgressSavedAtRef = useRef(0);
-  const [dimensions, setDimensions] = useState<ScaledSize>(() => Dimensions.get('window'));
-  const [isLabOpen, setIsLabOpen] = useState(false);
-  const [isLandscape, setIsLandscape] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
-  const [trackWidth, setTrackWidth] = useState(0);
+  const [sheet, setSheet] = useState<SheetId | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [lockIconVisible, setLockIconVisible] = useState(false);
+  const lockTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [hudPoke, setHudPoke] = useState(0);
+  const pendingSnapshot = useRef<string | null>(null);
 
-  const [gestureOverlay, setGestureOverlay] = useState<{
-    type: 'brightness' | 'volume' | 'seek' | 'zoom' | null;
-    label: string;
-    subLabel?: string;
-    valuePct?: number;
-  }>({ type: null, label: '' });
+  // ---- Media source and resume ----
 
-  const gestureStartRef = useRef({
-    brightness: 0.75,
-    volume: 1.0,
-    positionMs: 0,
-    zoom: 1.0,
-    side: 'left' as 'left' | 'right',
-    mode: 'none' as 'none' | 'vertical' | 'horizontal',
-  });
+  const resumeRef = useRef(initialResumeState());
+  const lastVideoIdRef = useRef<string | null>(null);
+  const appliedGenerationRef = useRef(-1);
 
-  const {
-    activeVideo,
-    isMinimized,
-    isPlaying,
-    positionMs,
-    durationMs,
-    isBuffering,
-    isHudVisible,
-    isLocked,
-    playbackSpeed,
-    volumeBoost,
-    isMuted,
-    brightness,
-    decoderMode,
-    aspectRatio,
-    zoomScale,
-    abRepeat,
-    subtitleTracks,
-    activeSubtitleId,
-    subtitleOffsetMs,
-    subtitleFontSize,
-    audioOffsetMs,
-    sleepTimerRemainingSec,
-    isBackgroundAudioEnabled,
-    minimizePlayer,
-    expandPlayer,
-    closePlayer,
-    setPlaybackStatus,
-    toggleHud,
-    toggleLock,
-    setPlaybackSpeed,
-    setVolumeBoost,
-    toggleMute,
-    selectSubtitleTrack,
-    setBrightness,
-    setDecoderMode,
-    cycleAspectRatio,
-    setZoomScale,
-    setABPointA,
-    setABPointB,
-    clearABRepeat,
-    tickSleepTimer,
-    playNextInQueue,
-    playPrevInQueue,
-    playlist,
-    openVideo,
-  } = usePlayerStore();
+  const mediaKey = activeVideo
+    ? [activeVideo.id, activeVideo.uri, decoderMode, (activeVideo.extraMediaOptions ?? []).join(' ')].join('|')
+    : '';
 
-  const cycleDecoderMode = () =>
-    setDecoderMode(DECODER_ORDER[(DECODER_ORDER.indexOf(decoderMode) + 1) % DECODER_ORDER.length]);
-
-  const recordPlaybackProgress = useLibraryStore((s) => s.recordPlaybackProgress);
-
-  useEffect(() => {
-    const sub = Dimensions.addEventListener(
-      'change',
-      ({ window }: { window: ScaledSize }) => {
-        setDimensions(window);
-        setIsLandscape(window.width > window.height);
-      }
-    );
-    HardwareService.getBrightness().then((b) => setBrightness(b));
-    return () => {
-      sub.remove();
-      HardwareService.unlockOrientation();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (sleepTimerRemainingSec === null) return;
-    const timer = setInterval(() => {
-      const expired = tickSleepTimer();
-      if (expired && videoRef.current) {
-        videoRef.current.pause();
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [sleepTimerRemainingSec]);
-
-  const activeSubtitleCue = useMemo(() => {
-    if (!activeSubtitleId) return null;
-    const track = subtitleTracks.find((t) => t.id === activeSubtitleId);
-    if (!track) return null;
-    return SubtitleService.findActiveCue(track.cues, positionMs, subtitleOffsetMs);
-  }, [activeSubtitleId, subtitleTracks, positionMs, subtitleOffsetMs]);
-
-  const seekToMs = async (targetMs: number) => {
-    if (!videoRef.current) return;
-    const clamped = Math.max(0, Math.min(durationMs || targetMs, targetMs));
-    setPlaybackStatus({ positionMs: clamped });
-    try {
-      videoRef.current.seek(clamped / 1000);
-    } catch {
-      return;
-    }
-  };
-
-  const togglePlayPause = async () => {
-    if (!videoRef.current) return;
-    try {
-      if (isPlaying) {
-        videoRef.current.pause();
-      } else {
-        videoRef.current.play();
-      }
-    } catch {
-      return;
-    }
-  };
-
-  const handleToggleOrientation = async () => {
-    if (isLandscape) {
-      await HardwareService.lockPortrait();
-      setIsLandscape(false);
-    } else {
-      await HardwareService.lockLandscape();
-      setIsLandscape(true);
-    }
-  };
-
-  const saveCurrentProgress = async () => {
-    if (activeVideo && positionMs > 1000) {
-      await recordPlaybackProgress({
-        videoId: activeVideo.id,
-        uri: activeVideo.uri,
-        title: activeVideo.title,
-        lastPositionMs: positionMs,
-        durationMs: durationMs || activeVideo.duration,
-        updatedAt: Date.now(),
-        playbackSpeed,
-        subtitleOffsetMs,
-        audioOffsetMs,
-      });
-    }
-  };
-
-  const handleMinimizeToPip = async () => {
-    await saveCurrentProgress();
-    await HardwareService.lockPortrait();
-    setIsLandscape(false);
-    minimizePlayer();
-  };
-
-  const handleExitPlayer = async () => {
-    await saveCurrentProgress();
-    await HardwareService.unlockOrientation();
-    closePlayer();
-  };
-
-  const onVlcLoad = (event: VLCProgressEvent) => {
-    const totalDur = Math.max(0, Math.round(event.duration * 1000));
-    const resumeMs = positionMs;
-    setPlaybackStatus({ durationMs: totalDur, isBuffering: false });
-
-    if (resumeMs > 1000 && (totalDur === 0 || resumeMs < totalDur - 5000)) {
-      videoRef.current?.seek(resumeMs / 1000);
-    } else if (resumeMs > 0) {
-      setPlaybackStatus({ positionMs: 0 });
-    }
-
-    videoRef.current?.getTracks();
-  };
-
-  const onVlcProgress = (event: VLCProgressEvent) => {
-    const currentPos = Math.max(0, Math.round(event.currentTime * 1000));
-    const totalDur = Math.max(0, Math.round(event.duration * 1000)) || durationMs;
-
-    if (
-      abRepeat.enabled &&
-      abRepeat.pointAMs !== null &&
-      abRepeat.pointBMs !== null &&
-      currentPos >= abRepeat.pointBMs
-    ) {
-      if (Date.now() - lastAbSeekAtRef.current > 500) {
-        lastAbSeekAtRef.current = Date.now();
-        videoRef.current?.seek(abRepeat.pointAMs / 1000);
-        setPlaybackStatus({ positionMs: abRepeat.pointAMs, durationMs: totalDur });
-      }
-      return;
-    }
-
-    setPlaybackStatus({ positionMs: currentPos, durationMs: totalDur });
-
-    if (activeVideo && currentPos > 1000 && Date.now() - lastProgressSavedAtRef.current >= 5000) {
-      lastProgressSavedAtRef.current = Date.now();
-      void recordPlaybackProgress({
-        videoId: activeVideo.id,
-        uri: activeVideo.uri,
-        title: activeVideo.title,
-        lastPositionMs: currentPos,
-        durationMs: totalDur || activeVideo.duration,
-        updatedAt: Date.now(),
-        playbackSpeed,
-        subtitleOffsetMs,
-        audioOffsetMs,
-      });
-    }
-  };
-
-  const onVlcEnd = (_event?: VLCStateChangeEvent) => {
-    const next = playNextInQueue();
-    if (!next) {
-      setPlaybackStatus({ isPlaying: false, isBuffering: false, positionMs: durationMs });
-      void saveCurrentProgress();
-    }
-  };
-
-  const onVlcError = (event: VLCStateChangeEvent) => {
-    const reason = event?.type ? String(event.type) : 'unknown error';
-    setPlaybackError('VLC could not play this media (' + reason + '). Try another file or stream.');
-    setPlaybackStatus({ isBuffering: false, isPlaying: false });
-  };
-
-  const onVlcTracks = (tracks: VLCPlayerTracks) => {
-    setNativeTracks(tracks);
-    if (activeSubtitleId !== null) {
-      if (tracks.subtitleIndex >= 0) nativeSubtitleTrackRef.current = tracks.subtitleIndex;
-      videoRef.current?.selectSubtitleTrack(-1);
-    } else {
-      nativeSubtitleTrackRef.current = tracks.subtitleIndex;
-    }
-  };
-
-  const handleSelectNativeSubtitle = (trackId: number) => {
-    nativeSubtitleTrackRef.current = trackId;
-    selectSubtitleTrack(null);
-    videoRef.current?.selectSubtitleTrack(trackId);
-  };
-
-  useEffect(() => {
-    if (activeSubtitleId !== null) {
-      videoRef.current?.selectSubtitleTrack(-1);
-    } else if (nativeSubtitleTrackRef.current !== -2) {
-      videoRef.current?.selectSubtitleTrack(nativeSubtitleTrackRef.current);
-    }
-  }, [activeSubtitleId]);
-
-  const nowPlayingMetadata = useMemo(() => {
+  // The source changes only with the media key (video or decoder). Rotation, the mini
+  // player, pause and speed keep the same native view and the same libVLC instance.
+  const vlcSource = useMemo<VLCPlayerSource | undefined>(() => {
     if (!activeVideo) return undefined;
-    return { title: activeVideo.title, album: 'Chrono Player' };
-  }, [activeVideo?.title]);
+    const st = usePlayerStore.getState();
+    const sameVideo = lastVideoIdRef.current === activeVideo.id;
+    // Position at the moment of the switch: the store holds the last progress the
+    // current media reported; from here on its late events are ignored.
+    const target = reloadTarget(resumeRef.current, sameVideo, st.positionMs);
+    let carry: TrackChoice | null = null;
+    if (sameVideo) {
+      const tracks = nativeTracksRef.current;
+      carry = {
+        audioId: tracks && tracks.audioIndex >= 0 ? tracks.audioIndex : null,
+        subtitleId: nativeSubtitleTrackRef.current !== -2 ? nativeSubtitleTrackRef.current : null,
+      };
+    } else {
+      nativeTracksRef.current = null;
+      nativeSubtitleTrackRef.current = -2;
+    }
+    resumeRef.current = beginReload(resumeRef.current, mediaKey, target, carry);
+    lastVideoIdRef.current = activeVideo.id;
 
-  const vlcSource = useMemo(() => {
-    if (!activeVideo) return undefined;
     // HW+ decodes and renders on the GPU, HW decodes in hardware only, SW is software.
     const hwDecoderEnabled =
       decoderMode === 'SW'
@@ -312,651 +164,749 @@ export const VideoPlayerScreen: React.FC = () => {
         : decoderMode === 'HW'
         ? VLCHardwareDecoder.DecodeOnly
         : VLCHardwareDecoder.Full;
-
+    const start = startTimeOption(target);
     return {
       uri: activeVideo.uri,
       isNetwork: Boolean(activeVideo.isNetworkStream),
       hwDecoderEnabled,
+      // Fixed here: the wrapper otherwise copies the autoplay prop into the source, and a
+      // pause would then change the source and rebuild the whole player.
+      autoplay: true,
       mediaOptions: [
         ':audio-time-stretch',
         ':subsdec-encoding=UTF-8',
+        // Embedded subtitle size, read when the media opens.
+        `:freetype-rel-fontsize=${relFontSize(st.subtitleFontSize)}`,
         ...(activeVideo.isNetworkStream ? [':network-caching=3000'] : []),
         ...(activeVideo.extraMediaOptions ?? []),
+        ...(start ? [start] : []),
       ],
     };
-  }, [activeVideo?.uri, activeVideo?.isNetworkStream, activeVideo?.extraMediaOptions, decoderMode]);
+  }, [mediaKey]);
 
-  const panGesture = Gesture.Pan()
-    .runOnJS(true)
-    .enabled(!isLocked && !isMinimized)
-    .minDistance(12)
-    .onBegin((e) => {
-      gestureStartRef.current = {
-        brightness,
-        volume: volumeBoost,
-        positionMs,
-        zoom: zoomScale,
-        side: e.x < dimensions.width / 2 ? 'left' : 'right',
-        mode: 'none',
-      };
-    })
-    .onUpdate((e) => {
-      if (gestureStartRef.current.mode === 'none') {
-        gestureStartRef.current.mode =
-          Math.abs(e.translationX) > Math.abs(e.translationY) * 1.15
-            ? 'horizontal'
-            : 'vertical';
+  useEffect(() => {
+    if (!mediaKey) return;
+    setPlaybackError(null);
+    usePlayerStore.getState().setPlaybackStatus({ isBuffering: true });
+    if (nativeTracksRef.current === null) setNativeTracks(null);
+  }, [mediaKey]);
+
+  // ---- Effects that follow session values ----
+
+  const applyAudioEffects = useCallback(() => {
+    const player = videoRef.current;
+    if (!player) return;
+    const st = usePlayerStore.getState();
+    try {
+      player.setAudioDelay(st.audioOffsetMs * 1000);
+      player.setSubtitleDelay(st.subtitleOffsetMs * 1000);
+      const eqOn = st.eqBands.some((g) => g !== 0);
+      player.setEqualizerEnabled(eqOn);
+      if (eqOn) {
+        player.setEqualizerPreamp(0);
+        player.setEqualizerBandGains(st.eqBands.join(','));
       }
+    } catch {
+      // The native view can be between players for a moment.
+    }
+  }, []);
 
-      if (gestureStartRef.current.mode === 'horizontal') {
-        const { targetMs, deltaMs } = calculateHorizontalSeekTarget(
-          gestureStartRef.current.positionMs,
-          e.translationX,
-          dimensions.width,
-          durationMs || 60000
-        );
-        setGestureOverlay({
-          type: 'seek',
-          label: formatDurationMs(targetMs),
-          subLabel: `${formatSignedDeltaMs(deltaMs)} • [${decoderMode}]`,
-          valuePct: durationMs > 0 ? Math.round((targetMs / durationMs) * 100) : 0,
-        });
-      } else {
-        if (gestureStartRef.current.side === 'left') {
-          const nextBright = calculateVerticalSwipeValue(
-            gestureStartRef.current.brightness,
-            e.translationY,
-            dimensions.height,
-            1.0
-          );
-          setBrightness(nextBright);
-          HardwareService.setBrightness(nextBright);
-          setGestureOverlay({
-            type: 'brightness',
-            label: `Brightness ${Math.round(nextBright * 100)}%`,
-            valuePct: Math.round(nextBright * 100),
-          });
-        } else {
-          const nextVol = calculateVerticalSwipeValue(
-            gestureStartRef.current.volume,
-            e.translationY,
-            dimensions.height,
-            2.0
-          );
-          setVolumeBoost(nextVol);
-          setGestureOverlay({
-            type: 'volume',
-            label:
-              nextVol > 1.0
-                ? `VLC Boost ${Math.round(nextVol * 100)}%`
-                : `Volume ${Math.round(nextVol * 100)}%`,
-            subLabel: nextVol > 1.0 ? 'Pre-Amp Overdrive Active' : undefined,
-            valuePct: Math.round((nextVol / 2.0) * 100),
-          });
-        }
-      }
-    })
-    .onEnd((e) => {
-      if (gestureStartRef.current.mode === 'horizontal') {
-        const { targetMs } = calculateHorizontalSeekTarget(
-          gestureStartRef.current.positionMs,
-          e.translationX,
-          dimensions.width,
-          durationMs || 60000
-        );
-        seekToMs(targetMs);
-      }
-      setTimeout(() => setGestureOverlay({ type: null, label: '' }), 350);
-    });
+  useEffect(applyAudioEffects, [p.audioOffsetMs, p.subtitleOffsetMs, p.eqBands, applyAudioEffects]);
 
-  const pinchGesture = Gesture.Pinch()
-    .runOnJS(true)
-    .enabled(!isLocked && !isMinimized)
-    .onBegin(() => {
-      gestureStartRef.current.zoom = zoomScale;
-    })
-    .onUpdate((e) => {
-      const nextZoom = Math.max(
-        0.5,
-        Math.min(2.2, Number((gestureStartRef.current.zoom * e.scale).toFixed(2)))
-      );
-      setZoomScale(nextZoom);
-      setGestureOverlay({
-        type: 'zoom',
-        label: `Zoom ${Math.round(nextZoom * 100)}%`,
-        subLabel: `Aspect: ${aspectRatio}`,
-      });
-    })
-    .onEnd(() => {
-      setTimeout(() => setGestureOverlay({ type: null, label: '' }), 400);
-    });
+  useEffect(() => {
+    void HardwareService.getBrightness().then((b) => usePlayerStore.getState().setBrightness(b));
+    return () => {
+      void HardwareService.unlockOrientation();
+    };
+  }, []);
 
-  const doubleTapGesture = Gesture.Tap()
-    .runOnJS(true)
-    .numberOfTaps(2)
-    .enabled(!isLocked && !isMinimized)
-    .onEnd((e) => {
-      const third = dimensions.width / 3;
-      if (e.x < third) {
-        const target = Math.max(0, positionMs - 10000);
-        seekToMs(target);
-        setGestureOverlay({ type: 'seek', label: '-10s Rewind' });
-      } else if (e.x > third * 2) {
-        const target = Math.min(durationMs, positionMs + 10000);
-        seekToMs(target);
-        setGestureOverlay({ type: 'seek', label: '+10s Fast-Forward' });
-      } else {
-        togglePlayPause();
-      }
-      setTimeout(() => setGestureOverlay({ type: null, label: '' }), 550);
-    });
+  useEffect(() => {
+    if (!p.sleepActive) return;
+    const timer = setInterval(() => {
+      if (usePlayerStore.getState().tickSleepTimer()) videoRef.current?.pause();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [p.sleepActive]);
 
-  const singleTapGesture = Gesture.Tap()
-    .runOnJS(true)
-    .numberOfTaps(1)
-    .enabled(!isMinimized)
-    .onEnd(() => {
-      toggleHud();
-    });
+  // Subtitle files are drawn by the app, so the engine's own track goes off meanwhile.
+  useEffect(() => {
+    if (p.activeSubtitleId !== null) {
+      videoRef.current?.selectSubtitleTrack(-1);
+    } else if (nativeSubtitleTrackRef.current !== -2) {
+      videoRef.current?.selectSubtitleTrack(nativeSubtitleTrackRef.current);
+    }
+  }, [p.activeSubtitleId]);
 
-  const composedGesture = Gesture.Simultaneous(
-    pinchGesture,
-    panGesture,
-    Gesture.Exclusive(doubleTapGesture, singleTapGesture)
+  // Controls hide after a while during playback.
+  useEffect(() => {
+    if (!p.isHudVisible || p.isLocked || !p.isPlaying || sheet || isMinimized) return;
+    const t = setTimeout(() => usePlayerStore.getState().toggleHud(false), HUD_HIDE_MS);
+    return () => clearTimeout(t);
+  }, [p.isHudVisible, p.isLocked, p.isPlaying, sheet, isMinimized, hudPoke]);
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      if (lockTimer.current) clearTimeout(lockTimer.current);
+    },
+    []
   );
 
-  const handleSubtitleJump = (direction: 'prev' | 'next') => {
-    if (!activeSubtitleId) return;
-    const track = subtitleTracks.find((t) => t.id === activeSubtitleId);
-    if (!track) return;
-    const target = SubtitleService.findAdjacentCueTimestamp(track.cues, positionMs, direction);
-    if (target !== null) {
-      seekToMs(target);
+  // ---- Helpers ----
+
+  const showToast = useCallback((text: string) => {
+    setToast(text);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
+
+  const saveCurrentProgress = useCallback(async () => {
+    const st = usePlayerStore.getState();
+    const video = st.activeVideo;
+    if (!video || st.positionMs <= 1000) return;
+    await useLibraryStore.getState().recordPlaybackProgress({
+      videoId: video.id,
+      uri: video.uri,
+      title: video.title,
+      lastPositionMs: st.positionMs,
+      durationMs: st.durationMs || video.duration,
+      updatedAt: Date.now(),
+      playbackSpeed: st.playbackSpeed,
+      subtitleOffsetMs: st.subtitleOffsetMs,
+      audioOffsetMs: st.audioOffsetMs,
+    });
+  }, []);
+
+  const seek = useCallback((ms: number) => {
+    const st = usePlayerStore.getState();
+    const clamped = Math.max(0, Math.min(st.durationMs > 0 ? st.durationMs : ms, ms));
+    const r = onUserSeek(resumeRef.current, clamped);
+    resumeRef.current = r.state;
+    st.setPlaybackStatus({ positionMs: clamped });
+    if (r.seekNow) {
+      try {
+        videoRef.current?.seek(clamped / 1000);
+      } catch {
+        // The next progress event corrects the bar.
+      }
     }
-  };
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    const player = videoRef.current;
+    if (!player) return;
+    if (usePlayerStore.getState().isPlaying) player.pause();
+    else player.play();
+  }, []);
+
+  const applyDecoder = useCallback(
+    (mode: DecoderMode) => {
+      const st = usePlayerStore.getState();
+      if (mode === st.decoderMode) return;
+      setPlaybackError(null);
+      // This video only. The new source reloads at the current position (see vlcSource).
+      st.setDecoderMode(mode);
+      showToast(`Decoder ${mode}`);
+    },
+    [showToast]
+  );
+
+  const loadSubtitleFile = useCallback(async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: ['*/*'], copyToCacheDirectory: true });
+      if (res.canceled || !res.assets?.length) return;
+      const asset = res.assets[0];
+      const track = await SubtitleService.loadSubtitleFromUri(asset.uri, asset.name);
+      usePlayerStore.getState().addSubtitleTrack(track);
+      setSheet(null);
+    } catch {
+      showToast('Could not read that subtitle file');
+    }
+  }, [showToast]);
+
+  const selectEmbeddedSubtitle = useCallback((id: number) => {
+    nativeSubtitleTrackRef.current = id;
+    usePlayerStore.getState().selectSubtitleTrack(null);
+    videoRef.current?.selectSubtitleTrack(id);
+    videoRef.current?.getTracks();
+  }, []);
+
+  const selectAudio = useCallback((id: number) => {
+    videoRef.current?.selectAudioTrack(id);
+    videoRef.current?.getTracks();
+  }, []);
+
+  const screenshot = useCallback(() => {
+    if (!videoRef.current) return;
+    try {
+      const file = new File(Paths.cache, `chrono_shot_${Date.now()}.png`);
+      pendingSnapshot.current = file.uri;
+      videoRef.current.snapshot(file.uri);
+    } catch {
+      pendingSnapshot.current = null;
+      showToast('Screenshot failed');
+    }
+  }, [showToast]);
+
+  const onSnapshot = useCallback(
+    async (e: VLCSnapshotEvent) => {
+      const uri = pendingSnapshot.current;
+      pendingSnapshot.current = null;
+      if (!uri || e.isSuccess !== 1) {
+        showToast('Screenshot failed');
+        return;
+      }
+      try {
+        try {
+          await Asset.create(uri);
+        } catch {
+          // Android 9 and older need the write permission first.
+          const perm = await requestPermissionsAsync(true);
+          if (!perm.granted) throw new Error('denied');
+          await Asset.create(uri);
+        }
+        showToast('Screenshot saved to Photos');
+      } catch {
+        showToast('Screenshot not saved');
+      } finally {
+        try {
+          new File(uri).delete();
+        } catch {
+          // A cache file; the system clears it anyway.
+        }
+      }
+    },
+    [showToast]
+  );
+
+  // ---- Native events ----
+
+  const onLoad = useCallback((e: VLCProgressEvent) => {
+    const dur = Math.max(0, Math.round((e.duration || 0) * 1000));
+    // Opening of the new media: from here progress belongs to it.
+    resumeRef.current = onMediaOpened(resumeRef.current, dur);
+    usePlayerStore.getState().setPlaybackStatus(dur > 0 ? { durationMs: dur, isBuffering: false } : { isBuffering: false });
+    videoRef.current?.getTracks();
+  }, []);
+
+  const onProgress = useCallback((e: VLCProgressEvent) => {
+    const st = usePlayerStore.getState();
+    const pos = Math.max(0, Math.round(e.currentTime * 1000));
+    const dur = Math.max(0, Math.round(e.duration * 1000)) || st.durationMs;
+
+    const r = onMediaProgress(resumeRef.current, pos, dur);
+    resumeRef.current = r.state;
+    if (r.seekToMs !== null) videoRef.current?.seek(r.seekToMs / 1000);
+    if (!r.accept) return;
+
+    const ab = st.abRepeat;
+    if (ab.enabled && ab.pointAMs !== null && ab.pointBMs !== null && pos >= ab.pointBMs) {
+      if (Date.now() - lastAbSeekAtRef.current > 500) {
+        lastAbSeekAtRef.current = Date.now();
+        videoRef.current?.seek(ab.pointAMs / 1000);
+        st.setPlaybackStatus({ positionMs: ab.pointAMs, durationMs: dur });
+      }
+      return;
+    }
+
+    st.setPlaybackStatus({ positionMs: pos, durationMs: dur });
+
+    const video = st.activeVideo;
+    if (video && pos > 1000 && Date.now() - lastProgressSavedAtRef.current >= 5000) {
+      lastProgressSavedAtRef.current = Date.now();
+      void useLibraryStore.getState().recordPlaybackProgress({
+        videoId: video.id,
+        uri: video.uri,
+        title: video.title,
+        lastPositionMs: pos,
+        durationMs: dur || video.duration,
+        updatedAt: Date.now(),
+        playbackSpeed: st.playbackSpeed,
+        subtitleOffsetMs: st.subtitleOffsetMs,
+        audioOffsetMs: st.audioOffsetMs,
+      });
+    }
+  }, []);
+
+  const onPlaying = useCallback(() => {
+    usePlayerStore.getState().setPlaybackStatus({ isPlaying: true, isBuffering: false });
+    // Delays and the equaliser live on the libVLC player, so a new media needs them again.
+    if (appliedGenerationRef.current !== resumeRef.current.generation) {
+      appliedGenerationRef.current = resumeRef.current.generation;
+      applyAudioEffects();
+    }
+    videoRef.current?.getTracks();
+  }, [applyAudioEffects]);
+
+  const onPaused = useCallback(() => {
+    usePlayerStore.getState().setPlaybackStatus({ isPlaying: false, isBuffering: false });
+  }, []);
+
+  const onBuffer = useCallback((e: VLCStateChangeEvent) => {
+    const buffering = e.isBuffering !== false && (e.bufferRate ?? 0) < 100;
+    if (usePlayerStore.getState().isBuffering !== buffering) {
+      usePlayerStore.getState().setPlaybackStatus({ isBuffering: buffering });
+    }
+  }, []);
+
+  const onEnd = useCallback(() => {
+    const next = usePlayerStore.getState().playNextInQueue();
+    if (!next) {
+      const st = usePlayerStore.getState();
+      st.setPlaybackStatus({ isPlaying: false, isBuffering: false, positionMs: st.durationMs });
+      void saveCurrentProgress();
+    }
+  }, [saveCurrentProgress]);
+
+  const onError = useCallback(() => {
+    setPlaybackError('Could not play this media with this decoder. Try another decoder, file or stream.');
+    usePlayerStore.getState().setPlaybackStatus({ isBuffering: false, isPlaying: false });
+  }, []);
+
+  const onTracks = useCallback((tracks: VLCPlayerTracks) => {
+    const st = usePlayerStore.getState();
+    const hasTracks = tracks.audio.some((t) => t.id >= 0) || tracks.subtitle.some((t) => t.id >= 0);
+    const taken = takeCarryTracks(resumeRef.current, hasTracks);
+    resumeRef.current = taken.state;
+    if (taken.carry) {
+      // Same tracks as before the decoder switch (libVLC track ids are stable per file).
+      const { audioId, subtitleId } = taken.carry;
+      if (audioId !== null && audioId !== tracks.audioIndex && tracks.audio.some((t) => t.id === audioId)) {
+        videoRef.current?.selectAudioTrack(audioId);
+      }
+      if (subtitleId !== null) nativeSubtitleTrackRef.current = subtitleId;
+      const wantSub = st.activeSubtitleId !== null ? -1 : subtitleId;
+      if (wantSub !== null && wantSub !== tracks.subtitleIndex) videoRef.current?.selectSubtitleTrack(wantSub);
+      videoRef.current?.getTracks();
+      return;
+    }
+    nativeTracksRef.current = tracks;
+    setNativeTracks(tracks);
+    if (st.activeSubtitleId !== null) {
+      if (tracks.subtitleIndex >= 0) {
+        nativeSubtitleTrackRef.current = tracks.subtitleIndex;
+        videoRef.current?.selectSubtitleTrack(-1);
+      }
+    } else {
+      nativeSubtitleTrackRef.current = tracks.subtitleIndex;
+    }
+  }, []);
+
+  const onRequestNext = useCallback(() => {
+    usePlayerStore.getState().playNextInQueue();
+  }, []);
+  const onRequestPrevious = useCallback(() => {
+    usePlayerStore.getState().playPrevInQueue();
+  }, []);
+
+  // ---- Actions for the controls (stable) ----
+
+  const landscapeRef = useRef(landscape);
+  landscapeRef.current = landscape;
+
+  const actions = useMemo<PlayerActions>(
+    () => ({
+      poke: () => setHudPoke((n) => n + 1),
+      back: () => {
+        void (async () => {
+          await saveCurrentProgress();
+          await HardwareService.unlockOrientation();
+          usePlayerStore.getState().closePlayer();
+        })();
+      },
+      minimise: () => {
+        void (async () => {
+          setSheet(null);
+          await saveCurrentProgress();
+          await HardwareService.lockPortrait();
+          usePlayerStore.getState().minimizePlayer();
+        })();
+      },
+      togglePlay: () => {
+        setHudPoke((n) => n + 1);
+        togglePlay();
+      },
+      previous: () => {
+        setHudPoke((n) => n + 1);
+        const st = usePlayerStore.getState();
+        // Like most players: restart first, go back on a second press near the start.
+        if (st.positionMs > 3000 || !st.playPrevInQueue()) seek(0);
+      },
+      next: () => {
+        setHudPoke((n) => n + 1);
+        usePlayerStore.getState().playNextInQueue();
+      },
+      seek: (ms: number) => {
+        setHudPoke((n) => n + 1);
+        seek(ms);
+      },
+      openSheet: (id: SheetId) => setSheet(id),
+      cycleDecoder: () => applyDecoder(nextDecoder(usePlayerStore.getState().decoderMode)),
+      toggleBackground: () => {
+        const st = usePlayerStore.getState();
+        st.toggleBackgroundAudio();
+        showToast(st.isBackgroundAudioEnabled ? 'Background play off' : 'Background play on');
+        setHudPoke((n) => n + 1);
+      },
+      rotate: () => {
+        setHudPoke((n) => n + 1);
+        void (landscapeRef.current ? HardwareService.lockPortrait() : HardwareService.lockLandscape());
+      },
+      screenshot: () => {
+        setHudPoke((n) => n + 1);
+        screenshot();
+      },
+      toggleLock: () => {
+        const st = usePlayerStore.getState();
+        const locking = !st.isLocked;
+        if (locking) setSheet(null);
+        st.toggleLock();
+        if (lockTimer.current) clearTimeout(lockTimer.current);
+        setLockIconVisible(locking);
+        if (locking) lockTimer.current = setTimeout(() => setLockIconVisible(false), LOCK_ICON_MS);
+      },
+      cycleAspect: () => {
+        usePlayerStore.getState().cycleAspectRatio();
+        showToast(ASPECT_LABEL[usePlayerStore.getState().aspectRatio]);
+        setHudPoke((n) => n + 1);
+      },
+    }),
+    [applyDecoder, saveCurrentProgress, screenshot, seek, showToast, togglePlay]
+  );
+
+  const onSingleTap = useCallback(() => {
+    const st = usePlayerStore.getState();
+    if (st.isLocked) {
+      setLockIconVisible(true);
+      if (lockTimer.current) clearTimeout(lockTimer.current);
+      lockTimer.current = setTimeout(() => setLockIconVisible(false), LOCK_ICON_MS);
+      return;
+    }
+    st.toggleHud();
+  }, []);
+
+  const nowPlayingMetadata = useMemo(
+    () => (activeVideo ? { title: activeVideo.title, album: 'Chrono Player' } : undefined),
+    [activeVideo?.title]
+  );
 
   if (!activeVideo) return null;
 
-  const resizeModeMap: Record<string, VLCResizeMode> = {
-    FIT: 'contain',
-    FILL: 'cover',
-    STRETCH: 'stretch',
-    '16:9': 'contain',
-    '4:3': 'contain',
-  };
+  // ---- Layout. The native video view keeps one place in the tree in every mode. ----
 
-  const progressRatio = durationMs > 0 ? Math.min(1, Math.max(0, positionMs / durationMs)) : 0;
+  const videoTop = insets.top + TOP_BAR;
+  const portraitVideoH = Math.round((width * 9) / 16);
+  const frame = isMinimized ? { w: 96, h: 56 } : landscape ? { w: width, h: height } : { w: width, h: portraitVideoH };
+  const forcedRatio = isMinimized ? undefined : ASPECT_RATIO_VALUE[p.aspectRatio];
+  const box = forcedRatio ? fitBox(frame.w, frame.h, forcedRatio) : { width: frame.w, height: frame.h };
+  const frameStyle = isMinimized
+    ? styles.miniFrame
+    : landscape
+    ? styles.landFrame
+    : [styles.portraitFrame, { top: videoTop, height: portraitVideoH }];
+  const hudOn = p.isHudVisible && !p.isLocked && !isMinimized;
+  // Locked in portrait: the whole screen takes the tap that reveals the unlock button.
+  const gestureArea =
+    landscape || p.isLocked
+      ? {
+          left: Math.max(insets.left, EDGE_X),
+          right: Math.max(insets.right, EDGE_X),
+          top: Math.max(insets.top, EDGE_Y),
+          bottom: Math.max(insets.bottom, EDGE_Y),
+        }
+      : { left: EDGE_X, right: EDGE_X, top: videoTop, height: portraitVideoH };
+
+  const videoView = (
+    <View key="video" style={frameStyle} pointerEvents="none">
+      <View
+        style={[styles.box, { width: box.width, height: box.height }, !isMinimized && { transform: [{ scale: p.zoomScale }] }]}
+      >
+        <VLCPlayer
+          ref={videoRef}
+          source={vlcSource}
+          style={styles.videoElement}
+          resizeMode={isMinimized ? 'cover' : RESIZE[p.aspectRatio] ?? 'contain'}
+          autoAspectRatio={false}
+          paused={!p.isPlaying}
+          rate={p.playbackSpeed}
+          volume={Math.round(Math.max(0, Math.min(2, p.volumeBoost)) * 100)}
+          muted={p.isMuted}
+          continueAudioInBackground={p.isBackgroundAudioEnabled}
+          showNowPlaying
+          nowPlayingMetadata={nowPlayingMetadata}
+          progressUpdateInterval={isMinimized ? 1000 : 250}
+          onLoad={onLoad}
+          onProgress={onProgress}
+          onPlaying={onPlaying}
+          onPaused={onPaused}
+          onBuffer={onBuffer}
+          onEnd={onEnd}
+          onError={onError}
+          onTracks={onTracks}
+          onSnapshot={onSnapshot}
+          onRequestNext={onRequestNext}
+          onRequestPrevious={onRequestPrevious}
+        />
+      </View>
+    </View>
+  );
 
   if (isMinimized) {
+    const expand = usePlayerStore.getState().expandPlayer;
     return (
       <View style={styles.miniDockWrapper} pointerEvents="box-none">
+        {videoView}
         <GlassPanel style={styles.miniDockCard} intensity={55} heavy activeBorder>
+          <Pressable style={styles.miniVideoPreview} onPress={expand} accessibilityRole="button" accessibilityLabel="Open full player" />
           <TouchableOpacity
-            style={styles.miniVideoPreview}
-            activeOpacity={0.9}
-            onPress={expandPlayer}
+            style={styles.miniMetaBox}
+            onPress={expand}
+            accessibilityRole="button"
+            accessibilityLabel={`Open full player, ${activeVideo.title}`}
           >
-            <VLCPlayer
-              ref={videoRef}
-              source={vlcSource}
-              style={styles.videoElement}
-              resizeMode="cover"
-              autoplay={isPlaying}
-              paused={!isPlaying}
-              rate={playbackSpeed}
-              volume={Math.round(Math.max(0, Math.min(2, volumeBoost)) * 100)}
-              muted={isMuted}
-              continueAudioInBackground={isBackgroundAudioEnabled}
-              showNowPlaying
-              nowPlayingMetadata={nowPlayingMetadata}
-              progressUpdateInterval={500}
-              onLoad={onVlcLoad}
-              onProgress={onVlcProgress}
-              onPlaying={() => setPlaybackStatus({ isPlaying: true, isBuffering: false })}
-              onPaused={() => setPlaybackStatus({ isPlaying: false, isBuffering: false })}
-              onBuffer={() => setPlaybackStatus({ isBuffering: true })}
-              onEnd={onVlcEnd}
-              onRequestNext={() => { playNextInQueue(); }}
-              onRequestPrevious={() => { playPrevInQueue(); }}
-              onError={onVlcError}
-              onTracks={onVlcTracks}
-            />
-            <View style={styles.miniExpandBadge}>
-              <Ionicons name="expand-outline" size={12} color={THEME.colors.textPrimary} />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.miniMetaBox} onPress={expandPlayer}>
             <Text style={styles.miniTitle} numberOfLines={1}>
               {activeVideo.title}
             </Text>
-            <Text style={styles.miniTime}>
-              {formatDurationMs(positionMs)} / {formatDurationMs(durationMs)} • {decoderMode}
-            </Text>
-            <View style={styles.miniProgressTrack}>
-              <View style={[styles.miniProgressFill, { width: `${progressRatio * 100}%` }]} />
-            </View>
+            <MiniProgress decoder={decoderMode} />
           </TouchableOpacity>
-
-          <TouchableOpacity style={styles.miniIconBtn} onPress={togglePlayPause}>
-            <Ionicons
-              name={isPlaying ? 'pause' : 'play'}
-              size={20}
-              color={THEME.colors.accentCyan}
-            />
+          <TouchableOpacity
+            style={styles.miniIconBtn}
+            onPress={togglePlay}
+            accessibilityRole="button"
+            accessibilityLabel={p.isPlaying ? 'Pause' : 'Play'}
+          >
+            <Ionicons name={p.isPlaying ? 'pause' : 'play'} size={20} color={THEME.colors.accentCyan} />
           </TouchableOpacity>
-
-          <TouchableOpacity style={styles.miniIconBtn} onPress={handleExitPlayer}>
+          <TouchableOpacity style={styles.miniIconBtn} onPress={actions.back} accessibilityRole="button" accessibilityLabel="Close player">
             <Ionicons name="close" size={20} color={THEME.colors.textSecondary} />
           </TouchableOpacity>
         </GlassPanel>
+        <View pointerEvents="none" style={styles.miniBadge}>
+          <Ionicons name="expand-outline" size={12} color={THEME.colors.textPrimary} />
+        </View>
       </View>
     );
   }
 
-  const landscape = dimensions.width > dimensions.height;
-  const hudOn = isHudVisible && !isLocked;
-  const upNext = (() => {
-    const idx = playlist.findIndex((v) => v.id === activeVideo.id);
-    return idx >= 0 ? playlist.slice(idx + 1, idx + 6) : [];
-  })();
-
-  const seekFromTouch = (x: number) => {
-    if (trackWidth <= 0 || durationMs <= 0) return;
-    const ratio = Math.max(0, Math.min(1, x / trackWidth));
-    seekToMs(Math.round(ratio * durationMs));
-  };
-
-  const videoSurface = (
-    <GestureDetector gesture={composedGesture}>
-      <View style={styles.viewportWrapper}>
-        <View
-          style={[
-            styles.videoTransformBox,
-            {
-              transform: [{ scale: zoomScale }],
-              aspectRatio: aspectRatio === '16:9' ? 16 / 9 : aspectRatio === '4:3' ? 4 / 3 : undefined,
-            },
-          ]}
-        >
-          <VLCPlayer
-            ref={videoRef}
-            source={vlcSource}
-            style={styles.videoElement}
-            resizeMode={resizeModeMap[aspectRatio] || 'contain'}
-            autoAspectRatio={aspectRatio === 'FIT'}
-            videoAspectRatio={aspectRatio === '16:9' || aspectRatio === '4:3' ? aspectRatio : undefined}
-            autoplay={isPlaying}
-            paused={!isPlaying}
-            rate={playbackSpeed}
-            volume={Math.round(Math.max(0, Math.min(2, volumeBoost)) * 100)}
-            muted={isMuted}
-            continueAudioInBackground={isBackgroundAudioEnabled}
-            showNowPlaying
-            nowPlayingMetadata={nowPlayingMetadata}
-            progressUpdateInterval={250}
-            onLoad={onVlcLoad}
-            onProgress={onVlcProgress}
-            onPlaying={() => setPlaybackStatus({ isPlaying: true, isBuffering: false })}
-            onPaused={() => setPlaybackStatus({ isPlaying: false, isBuffering: false })}
-            onBuffer={() => setPlaybackStatus({ isBuffering: true })}
-            onEnd={onVlcEnd}
-            onRequestNext={() => {
-              playNextInQueue();
-            }}
-            onRequestPrevious={() => {
-              playPrevInQueue();
-            }}
-            onError={onVlcError}
-            onTracks={onVlcTracks}
-          />
-        </View>
-
-        {brightness < 0.25 && (
-          <View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(0.28 - brightness) * 2.4})` }]}
-          />
-        )}
-
-        {hudOn && <View pointerEvents="none" style={[StyleSheet.absoluteFill, ps.scrim]} />}
-
-        {isBuffering && !hudOn && (
-          <View style={styles.centerHudIndicator} pointerEvents="none">
-            <ActivityIndicator size="large" color={C.accent} />
-          </View>
-        )}
-
-        {gestureOverlay.type && (
-          <View style={styles.centerHudIndicator} pointerEvents="none">
-            <View style={ps.toast}>
-              <Ionicons
-                name={
-                  gestureOverlay.type === 'brightness'
-                    ? 'sunny'
-                    : gestureOverlay.type === 'volume'
-                    ? 'volume-high'
-                    : gestureOverlay.type === 'zoom'
-                    ? 'expand'
-                    : 'time'
-                }
-                size={20}
-                color={C.accent}
-              />
-              <Text style={ps.toastText}>{gestureOverlay.label}</Text>
-              {typeof gestureOverlay.valuePct === 'number' && (
-                <View style={ps.toastTrack}>
-                  <View style={[ps.toastFill, { width: `${Math.min(100, gestureOverlay.valuePct)}%` }]} />
-                </View>
-              )}
-            </View>
-          </View>
-        )}
-      </View>
-    </GestureDetector>
-  );
-
-  const topButtons = (
-    <View style={ps.topRow} pointerEvents="box-none">
-      <TouchableOpacity style={ps.round} onPress={handleMinimizeToPip} accessibilityLabel="Minimise">
-        <Ionicons name="chevron-down" size={22} color={C.fg} />
-      </TouchableOpacity>
-      {landscape && (
-        <View style={{ flex: 1, marginHorizontal: 12 }}>
-          <Text style={ps.titleSmall} numberOfLines={1}>
-            {activeVideo.title}
-          </Text>
-          <Text style={ps.metaSmall} numberOfLines={1}>
-            {activeVideo.folderName} · {decoderMode}
-          </Text>
-        </View>
-      )}
-      {!landscape && <View style={{ flex: 1 }} />}
-      <TouchableOpacity style={ps.decoder} onPress={cycleDecoderMode} accessibilityLabel="Decoder">
-        <Ionicons name="hardware-chip-outline" size={16} color={C.accent} />
-        <Text style={ps.decoderText}>{decoderMode}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={ps.round} onPress={handleToggleOrientation} accessibilityLabel="Rotate">
-        <Ionicons name={landscape ? 'phone-portrait-outline' : 'phone-landscape-outline'} size={19} color={C.fg} />
-      </TouchableOpacity>
-      <TouchableOpacity style={ps.round} onPress={handleExitPlayer} accessibilityLabel="Close">
-        <Ionicons name="close" size={21} color={C.fg} />
-      </TouchableOpacity>
-    </View>
-  );
-
-  const centerTransport = (
-    <View style={ps.center} pointerEvents="box-none">
-      <TouchableOpacity style={ps.skip} onPress={() => seekToMs(Math.max(0, positionMs - 10000))} accessibilityLabel="Back 10 seconds">
-        <Ionicons name="play-back" size={24} color="#FFFFFF" />
-        <Text style={ps.skipText}>10</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={ps.play} onPress={togglePlayPause} activeOpacity={0.85} accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
-        {isBuffering ? (
-          <ActivityIndicator color={C.accentInk} />
-        ) : (
-          <Ionicons name={isPlaying ? 'pause' : 'play'} size={32} color={C.accentInk} style={!isPlaying && { marginLeft: 4 }} />
-        )}
-      </TouchableOpacity>
-      <TouchableOpacity style={ps.skip} onPress={() => seekToMs(Math.min(durationMs, positionMs + 10000))} accessibilityLabel="Forward 10 seconds">
-        <Ionicons name="play-forward" size={24} color="#FFFFFF" />
-        <Text style={ps.skipText}>10</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const scrubber = (
-    <View>
-      <Pressable
-        style={ps.trackHit}
-        onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
-        onPress={(e) => seekFromTouch(e.nativeEvent.locationX)}
-      >
-        <View style={ps.track}>
-          <View style={[ps.fill, { width: `${progressRatio * 100}%` }]} />
-          {abRepeat.pointAMs !== null && durationMs > 0 && (
-            <View style={[ps.abMark, { left: `${(abRepeat.pointAMs / durationMs) * 100}%` }]} />
-          )}
-          {abRepeat.pointBMs !== null && durationMs > 0 && (
-            <View style={[ps.abMark, { left: `${(abRepeat.pointBMs / durationMs) * 100}%` }]} />
-          )}
-        </View>
-        <View style={[ps.thumb, { left: `${progressRatio * 100}%` }]} />
-      </Pressable>
-      <View style={ps.times}>
-        <Text style={ps.time}>{formatDurationMs(positionMs)}</Text>
-        <Text style={ps.time}>-{formatDurationMs(Math.max(0, durationMs - positionMs))}</Text>
-      </View>
-    </View>
-  );
-
-  const abLabel =
-    abRepeat.pointAMs === null ? 'A-B' : abRepeat.pointBMs === null ? 'Set B' : 'Loop on';
-
-  const chips = (
-    <View style={[ps.chips, landscape && { flexWrap: 'nowrap' }]}>
-      <TouchableOpacity style={ps.chip} onPress={toggleLock}>
-        <Ionicons name="lock-closed-outline" size={15} color={C.fg} />
-        <Text style={ps.chipText}>Lock</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={[ps.chip, playbackSpeed !== 1 && ps.chipOn]}
-        onPress={() => setPlaybackSpeed(playbackSpeed >= 3 ? 0.5 : Number((playbackSpeed + 0.25).toFixed(2)))}
-      >
-        <Ionicons name="speedometer-outline" size={15} color={playbackSpeed !== 1 ? C.accentInk : C.fg} />
-        <Text style={[ps.chipText, playbackSpeed !== 1 && ps.chipTextOn]}>{playbackSpeed}x</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={[ps.chip, abRepeat.pointAMs !== null && ps.chipOn]}
-        onPress={() => {
-          if (abRepeat.pointAMs === null) setABPointA(positionMs);
-          else if (abRepeat.pointBMs === null) setABPointB(positionMs);
-          else clearABRepeat();
-        }}
-      >
-        <Ionicons name="repeat" size={15} color={abRepeat.pointAMs !== null ? C.accentInk : C.fg} />
-        <Text style={[ps.chipText, abRepeat.pointAMs !== null && ps.chipTextOn]}>{abLabel}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={ps.chip} onPress={cycleAspectRatio}>
-        <Ionicons name="expand-outline" size={15} color={C.fg} />
-        <Text style={ps.chipText}>{aspectRatio === 'FIT' ? 'Fit' : aspectRatio === 'FILL' ? 'Fill' : aspectRatio === 'STRETCH' ? 'Stretch' : aspectRatio}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={ps.chip} onPress={() => setIsLabOpen(true)}>
-        <Ionicons name="options-outline" size={15} color={C.fg} />
-        <Text style={ps.chipText}>Tracks & EQ</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={[ps.chip, isMuted && ps.chipOn]} onPress={toggleMute}>
-        <Ionicons name={isMuted ? 'volume-mute' : 'volume-high-outline'} size={15} color={isMuted ? C.accentInk : C.fg} />
-        <Text style={[ps.chipText, isMuted && ps.chipTextOn]}>{isMuted ? 'Muted' : 'Sound'}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const subtitleOverlay = activeSubtitleCue ? (
-    <View style={[ps.subWrap, landscape && hudOn && { bottom: 150 }]} pointerEvents="box-none">
-      <View style={ps.subPill}>
-        <TouchableOpacity onPress={() => handleSubtitleJump('prev')} hitSlop={10}>
-          <Ionicons name="play-skip-back" size={12} color={C.muted} />
-        </TouchableOpacity>
-        <Text style={[ps.subText, { fontSize: landscape ? subtitleFontSize : Math.min(subtitleFontSize, 15) }]}>
-          {activeSubtitleCue.text}
-        </Text>
-        <TouchableOpacity onPress={() => handleSubtitleJump('next')} hitSlop={10}>
-          <Ionicons name="play-skip-forward" size={12} color={C.muted} />
-        </TouchableOpacity>
-      </View>
-    </View>
-  ) : null;
-
+  const fallback = nextDecoder(decoderMode);
   const errorBanner = playbackError ? (
-    <View style={ps.errorWrap}>
-      <View style={ps.errorCard}>
+    <View style={[styles.errorWrap, { top: (landscape ? insets.top : videoTop) + 12 }]}>
+      <View style={styles.errorCard}>
         <Ionicons name="warning-outline" size={20} color={C.danger} />
-        <Text style={ps.errorText} numberOfLines={3}>
+        <Text style={styles.errorText} numberOfLines={3}>
           {playbackError}
         </Text>
         <TouchableOpacity
-          style={ps.errorBtn}
-          onPress={() => {
-            setPlaybackError(null);
-            cycleDecoderMode();
-          }}
+          style={styles.errorBtn}
+          onPress={actions.cycleDecoder}
+          accessibilityRole="button"
+          accessibilityLabel={`Try decoder ${fallback}`}
         >
-          <Text style={ps.errorBtnText}>Try {decoderMode === 'HW+' ? 'HW' : decoderMode === 'HW' ? 'SW' : 'HW+'}</Text>
+          <Text style={styles.errorBtnText}>Try {fallback}</Text>
         </TouchableOpacity>
       </View>
     </View>
   ) : null;
 
-  const lockedOverlay =
-    isHudVisible && isLocked ? (
-      <View style={styles.lockedOverlay} pointerEvents="box-none">
-        <TouchableOpacity style={ps.unlock} onPress={toggleLock}>
-          <Ionicons name="lock-open-outline" size={18} color={C.accentInk} />
-          <Text style={ps.unlockText}>Unlock</Text>
-        </TouchableOpacity>
+  const unlockButton =
+    p.isLocked && lockIconVisible ? (
+      <View
+        pointerEvents="box-none"
+        style={[styles.unlockWrap, landscape ? StyleSheet.absoluteFill : { top: videoTop, left: 0, right: 0, height: portraitVideoH }]}
+      >
+        <Pressable onPress={actions.toggleLock} style={styles.unlock} accessibilityRole="button" accessibilityLabel="Unlock controls">
+          <Ionicons name="lock-closed" size={26} color={C.accentInk} />
+        </Pressable>
       </View>
     ) : null;
 
-  const modal = (
-    <VlcControlModal
-      visible={isLabOpen}
-      onClose={() => setIsLabOpen(false)}
-      playerRef={videoRef}
-      nativeTracks={nativeTracks}
-      onSelectNativeSubtitle={handleSelectNativeSubtitle}
-    />
+  const toastView = toast ? (
+    <View pointerEvents="none" style={[styles.toastWrap, { top: landscape ? Math.max(insets.top, 8) + 72 : videoTop + 16 }]}>
+      <Text style={styles.toast}>{toast}</Text>
+    </View>
+  ) : null;
+
+  const sheets = (
+    <>
+      {sheet === 'speed' ? <SpeedSheet visible onClose={() => setSheet(null)} /> : null}
+      {sheet === 'decoder' ? <DecoderSheet visible onClose={() => setSheet(null)} onApply={applyDecoder} /> : null}
+      {sheet === 'audio' || sheet === 'subtitle' ? (
+        <TracksSheet
+          visible
+          kind={sheet}
+          onClose={() => setSheet(null)}
+          tracks={nativeTracks}
+          onSelectAudio={selectAudio}
+          onSelectEmbeddedSubtitle={selectEmbeddedSubtitle}
+          onLoadSubtitleFile={loadSubtitleFile}
+        />
+      ) : null}
+      {sheet === 'more' ? <OverflowSheet visible onClose={() => setSheet(null)} /> : null}
+    </>
   );
+
+  const subtitles =
+    p.activeSubtitleId !== null ? (
+      <View
+        pointerEvents="none"
+        style={[
+          styles.subWrap,
+          landscape ? { bottom: hudOn ? 150 : 28 } : { top: videoTop, height: portraitVideoH - 10, justifyContent: 'flex-end' },
+        ]}
+      >
+        <ExternalSubtitle landscape={landscape} />
+      </View>
+    ) : null;
 
   if (landscape) {
     return (
       <View style={styles.fullScreenOverlay}>
-        {videoSurface}
-        {subtitleOverlay}
-        {hudOn && (
+        {videoView}
+        <GestureLayer style={[styles.gestureArea, gestureArea]} onSingleTap={onSingleTap} onSeek={seek} onTogglePlay={togglePlay} />
+        {subtitles}
+        {hudOn ? (
           <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-            <View style={ps.landTop} pointerEvents="box-none">
-              {topButtons}
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} />
+            <View
+              style={[styles.landTop, { top: Math.max(insets.top, 8), left: Math.max(insets.left, 12), right: Math.max(insets.right, 12) }]}
+              pointerEvents="box-none"
+            >
+              <TopBar landscape actions={actions} />
             </View>
-            {centerTransport}
-            <View style={ps.landBottom} pointerEvents="box-none">
-              {scrubber}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {chips}
-              </ScrollView>
+            <CenterTransport actions={actions} />
+            <View style={[styles.landRail, { left: Math.max(insets.left, 16) }]} pointerEvents="box-none">
+              <LeftRail actions={actions} canScreenshot />
+            </View>
+            <View
+              style={[
+                styles.landBottom,
+                { left: Math.max(insets.left, 16), right: Math.max(insets.right, 16), bottom: Math.max(insets.bottom, 10) },
+              ]}
+              pointerEvents="box-none"
+            >
+              <LandscapeBottom actions={actions} />
             </View>
           </View>
-        )}
-        {lockedOverlay}
+        ) : null}
+        {unlockButton}
+        {toastView}
         {errorBanner}
-        {modal}
+        {sheets}
       </View>
     );
   }
 
-  const videoHeight = Math.round((dimensions.width * 9) / 16);
   return (
-    <View style={[styles.fullScreenOverlay, { justifyContent: 'flex-start' }]}>
-      <View style={{ height: 56 }}>{!isLocked && topButtons}</View>
-      <View style={{ width: dimensions.width, height: videoHeight, backgroundColor: '#000' }}>
-        {videoSurface}
-        {hudOn && centerTransport}
-        {subtitleOverlay}
-        {lockedOverlay}
+    <View style={styles.fullScreenOverlay}>
+      {videoView}
+      <GestureLayer style={[styles.gestureArea, gestureArea]} onSingleTap={onSingleTap} onSeek={seek} onTogglePlay={togglePlay} />
+      {subtitles}
+      <View style={[styles.portraitTop, { top: insets.top }]} pointerEvents="box-none">
+        {!p.isLocked ? <TopBar landscape={false} actions={actions} /> : null}
       </View>
-      {!isLocked && (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={ps.panel}>
-          <Text style={ps.title} numberOfLines={2}>
-            {activeVideo.title}
-          </Text>
-          <Text style={ps.meta} numberOfLines={1}>
-            {activeVideo.folderName} · {decoderMode}
-            {volumeBoost > 1 ? ` · Boost ${Math.round(volumeBoost * 100)}%` : ''}
-          </Text>
-          <View style={{ height: 18 }} />
-          {scrubber}
-          <View style={{ height: 14 }} />
-          {chips}
-          {upNext.length > 0 && (
-            <View style={{ marginTop: 28 }}>
-              <Text style={ps.section}>Up next</Text>
-              {upNext.map((v) => (
-                <TouchableOpacity key={v.id} style={ps.next} onPress={() => openVideo(v, playlist, 0)}>
-                  <Thumb uri={v.uri} remote={v.thumbnail} style={ps.nextThumb} radius={12} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={ps.nextTitle} numberOfLines={2}>
-                      {v.title}
-                    </Text>
-                    <Text style={ps.metaSmall}>{v.folderName}</Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </ScrollView>
-      )}
+      {hudOn ? (
+        <View style={[styles.portraitCentre, { top: videoTop, height: portraitVideoH }]} pointerEvents="box-none">
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} />
+          <CenterTransport actions={actions} compact />
+        </View>
+      ) : null}
+      <View style={[styles.portraitPanel, { top: videoTop + portraitVideoH }]}>
+        {p.isLocked ? null : <PortraitPanel actions={actions} bottomInset={insets.bottom} />}
+      </View>
+      {unlockButton}
+      {toastView}
       {errorBanner}
-      {modal}
+      {sheets}
     </View>
   );
 };
 
-const ps = StyleSheet.create({
-  scrim: { backgroundColor: 'rgba(0,0,0,0.38)' },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56 },
-  round: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.s2, alignItems: 'center', justifyContent: 'center' },
-  decoder: { height: 42, paddingHorizontal: 14, borderRadius: 21, backgroundColor: C.s2, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  decoderText: { color: C.fg, fontSize: 12, fontWeight: '700', fontFamily: 'monospace' },
-  titleSmall: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  metaSmall: { color: C.muted, fontSize: 12, fontFamily: 'monospace', marginTop: 2 },
-  center: {
-    ...StyleSheet.absoluteFill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 40,
-  },
-  play: { width: 72, height: 72, borderRadius: 36, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-  skip: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
-  skipText: { color: '#FFFFFF', fontSize: 10, fontFamily: 'monospace', marginTop: -2 },
-  trackHit: { height: 28, justifyContent: 'center' },
-  track: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
-  fill: { height: 5, backgroundColor: C.accent },
-  thumb: { position: 'absolute', width: 16, height: 16, borderRadius: 8, marginLeft: -8, backgroundColor: C.accent },
-  abMark: { position: 'absolute', top: 0, width: 2, height: 5, backgroundColor: '#FFFFFF' },
-  times: { flexDirection: 'row', justifyContent: 'space-between' },
-  time: { color: C.muted, fontSize: 12, fontFamily: 'monospace' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { height: 40, paddingHorizontal: 15, borderRadius: 20, backgroundColor: C.s2, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  chipOn: { backgroundColor: C.accent },
-  chipText: { color: C.fg, fontSize: 13.5, fontWeight: '500' },
-  chipTextOn: { color: C.accentInk },
-  panel: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40 },
-  title: { color: C.fg, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, lineHeight: 27 },
-  meta: { color: C.muted, fontSize: 12.5, fontFamily: 'monospace', marginTop: 6 },
-  section: { color: C.fg, fontSize: 17, fontWeight: '600', marginBottom: 10 },
-  next: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 7 },
-  nextThumb: { width: 112, aspectRatio: 16 / 9 },
-  nextTitle: { color: C.fg, fontSize: 14.5, fontWeight: '500', lineHeight: 19 },
-  landTop: { position: 'absolute', top: 8, left: 8, right: 8 },
-  landBottom: { position: 'absolute', left: 24, right: 24, bottom: 16, gap: 8 },
-  subWrap: { position: 'absolute', left: 12, right: 12, bottom: 12, alignItems: 'center' },
-  subPill: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(0,0,0,0.72)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, maxWidth: '100%' },
-  subText: { color: '#FFFFFF', fontWeight: '500', textAlign: 'center', flexShrink: 1 },
-  toast: { backgroundColor: 'rgba(16,18,20,0.92)', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 14, alignItems: 'center', gap: 6, minWidth: 150 },
-  toastText: { color: C.fg, fontSize: 14, fontWeight: '600', fontFamily: 'monospace' },
-  toastTrack: { width: 120, height: 4, borderRadius: 2, backgroundColor: C.s3, overflow: 'hidden' },
-  toastFill: { height: 4, backgroundColor: C.accent },
-  errorWrap: { position: 'absolute', left: 16, right: 16, top: 72 },
-  errorCard: { backgroundColor: C.s2, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  errorText: { color: C.fg, fontSize: 13, flex: 1 },
-  errorBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: C.accent, justifyContent: 'center' },
-  errorBtnText: { color: C.accentInk, fontSize: 13, fontWeight: '700' },
-  unlock: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: C.accent },
-  unlockText: { color: C.accentInk, fontSize: 14, fontWeight: '700' },
+/** Below the video in portrait: seek bar, chips and the queue. */
+const PortraitPanel: React.FC<{ actions: PlayerActions; bottomInset: number }> = React.memo(({ actions, bottomInset }) => {
+  const { video, playlist, decoder } = usePlayerStore(
+    useShallow((s) => ({ video: s.activeVideo, playlist: s.playlist, decoder: s.decoderMode }))
+  );
+  const upNext = useMemo(() => {
+    if (!video) return [] as VideoItem[];
+    const idx = playlist.findIndex((v) => v.id === video.id);
+    return idx >= 0 ? playlist.slice(idx + 1, idx + 6) : [];
+  }, [playlist, video]);
+  if (!video) return null;
+  return (
+    <ScrollView contentContainerStyle={[styles.panel, { paddingBottom: bottomInset + 32 }]}>
+      <View style={styles.panelSeek}>
+        <SeekBar onSeek={actions.seek} onInteract={actions.poke} />
+      </View>
+      <PortraitChips actions={actions} />
+      <View style={styles.panelBody}>
+        <Text style={styles.meta} numberOfLines={1}>
+          {video.folderName} · {decoder}
+        </Text>
+        {upNext.length > 0 ? (
+          <View style={styles.upNext}>
+            <Text style={styles.section}>Up next</Text>
+            {upNext.map((v) => (
+              <TouchableOpacity
+                key={v.id}
+                style={styles.next}
+                onPress={() => usePlayerStore.getState().playFromQueue(v)}
+                accessibilityRole="button"
+                accessibilityLabel={`Play ${v.title}`}
+              >
+                <Thumb uri={v.uri} remote={v.thumbnail} style={styles.nextThumb} radius={12} />
+                <View style={styles.flex}>
+                  <Text style={styles.nextTitle} numberOfLines={2}>
+                    {v.title}
+                  </Text>
+                  <Text style={styles.metaSmall}>{v.folderName}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </ScrollView>
+  );
 });
 
+/** Cues from a subtitle file, drawn by the app. Follows the position on its own. */
+const ExternalSubtitle: React.FC<{ landscape: boolean }> = ({ landscape }) => {
+  const { positionMs, tracks, activeId, offset, fontSize } = usePlayerStore(
+    useShallow((s) => ({
+      positionMs: s.positionMs,
+      tracks: s.subtitleTracks,
+      activeId: s.activeSubtitleId,
+      offset: s.subtitleOffsetMs,
+      fontSize: s.subtitleFontSize,
+    }))
+  );
+  const track = tracks.find((t) => t.id === activeId);
+  const cue = track ? SubtitleService.findActiveCue(track.cues, positionMs, offset) : null;
+  if (!cue) return null;
+  return (
+    <View style={styles.subPill}>
+      <Text style={[styles.subText, { fontSize: landscape ? fontSize : Math.min(fontSize, 18) }]}>{cue.text}</Text>
+    </View>
+  );
+};
+
+const MiniProgress: React.FC<{ decoder: DecoderMode }> = ({ decoder }) => {
+  const { positionMs, durationMs } = usePlayerStore(useShallow((s) => ({ positionMs: s.positionMs, durationMs: s.durationMs })));
+  const ratio = durationMs > 0 ? Math.min(1, Math.max(0, positionMs / durationMs)) : 0;
+  return (
+    <>
+      <Text style={styles.miniTime}>
+        {formatDurationMs(positionMs)} / {formatDurationMs(durationMs)} · {decoder}
+      </Text>
+      <View style={styles.miniProgressTrack}>
+        <View style={[styles.miniProgressFill, { width: `${ratio * 100}%` }]} />
+      </View>
+    </>
+  );
+};
+
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   fullScreenOverlay: {
     position: 'absolute',
     top: 0,
@@ -966,269 +916,64 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
     zIndex: 50,
   },
-  viewportWrapper: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  videoTransformBox: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  videoElement: {
-    width: '100%',
-    height: '100%',
-  },
-  centerHudIndicator: {
+  landFrame: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#000' },
+  portraitFrame: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#000' },
+  miniFrame: {
     position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  bufferingText: {
-    color: THEME.colors.accentCyan,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 8,
-  },
-  gestureToast: {
-    paddingHorizontal: THEME.spacing.xl,
-    paddingVertical: THEME.spacing.md,
-    alignItems: 'center',
-    minWidth: 170,
-    gap: 4,
-  },
-  gestureMainText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '800',
-    fontFamily: THEME.typography.monoFamily,
-  },
-  gestureSubText: {
-    color: THEME.colors.accentCyan,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  gestureMeterTrack: {
-    width: 130,
-    height: 5,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  gestureMeterFill: {
-    height: '100%',
-  },
-  subtitleContainer: {
-    position: 'absolute',
-    bottom: 145,
-    left: 24,
-    right: 24,
-    alignItems: 'center',
-  },
-  subtitlePill: {
-    paddingHorizontal: THEME.spacing.md,
-    paddingVertical: 8,
-  },
-  subtitleControlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  subtitleText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.9)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 3,
-  },
-  errorBanner: {
-    position: 'absolute',
-    top: 85,
-    left: 20,
-    right: 20,
-  },
-  errorCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: THEME.spacing.md,
-    gap: 10,
-  },
-  errorText: {
-    flex: 1,
-    color: THEME.colors.textPrimary,
-    fontSize: 12,
-  },
-  errorSwitchBtn: {
-    backgroundColor: THEME.colors.accentCobalt,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    left: 8,
+    top: 8,
+    width: 96,
+    height: 56,
+    zIndex: 2,
+    elevation: 2,
     borderRadius: THEME.radius.sm,
-  },
-  errorSwitchText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  lockedOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    justifyContent: 'flex-start',
-    alignItems: 'flex-start',
-    padding: 28,
-  },
-  unlockFloatingBtn: {
-    flexDirection: 'row',
+    overflow: 'hidden',
+    backgroundColor: '#000',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: THEME.colors.glassSurfaceHeavy,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: THEME.radius.pill,
-    borderWidth: 1,
-    borderColor: THEME.colors.accentCyan,
+    justifyContent: 'center',
   },
-  unlockText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  hudContainer: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    justifyContent: 'space-between',
-    padding: THEME.spacing.md,
-  },
-  topHudBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: THEME.spacing.md,
-    paddingVertical: 10,
-    gap: 8,
-    marginTop: 18,
-  },
-  titleBlock: {
-    flex: 1,
-  },
-  videoHeaderTitle: {
-    color: THEME.colors.textPrimary,
+  box: { alignItems: 'center', justifyContent: 'center' },
+  videoElement: { width: '100%', height: '100%' },
+  gestureArea: { position: 'absolute' },
+  scrim: { backgroundColor: 'rgba(0,0,0,0.38)' },
+  landTop: { position: 'absolute' },
+  landRail: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
+  landBottom: { position: 'absolute' },
+  portraitTop: { position: 'absolute', left: 12, right: 12 },
+  portraitCentre: { position: 'absolute', left: 0, right: 0 },
+  portraitPanel: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  panel: { paddingTop: 8 },
+  panelSeek: { paddingHorizontal: 12, marginBottom: 8 },
+  panelBody: { paddingHorizontal: 20, paddingTop: 16 },
+  meta: { color: C.muted, fontSize: 12.5, fontFamily: 'monospace' },
+  metaSmall: { color: C.muted, fontSize: 12, fontFamily: 'monospace', marginTop: 2 },
+  upNext: { marginTop: 22 },
+  section: { color: C.fg, fontSize: 17, fontWeight: '600', marginBottom: 10 },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 7, minHeight: 44 },
+  nextThumb: { width: 112, aspectRatio: 16 / 9 },
+  nextTitle: { color: C.fg, fontSize: 14.5, fontWeight: '500', lineHeight: 19 },
+  subWrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
+  subPill: { backgroundColor: 'rgba(0,0,0,0.72)', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, maxWidth: '100%' },
+  subText: { color: '#FFFFFF', fontWeight: '500', textAlign: 'center' },
+  toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  toast: {
+    color: C.fg,
     fontSize: 14,
-    fontWeight: '700',
-  },
-  videoHeaderSub: {
-    color: THEME.colors.accentCyan,
-    fontSize: 11,
-    fontFamily: THEME.typography.monoFamily,
-  },
-  decoderChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: THEME.radius.sm,
-    backgroundColor: THEME.colors.accentCobalt,
-    borderWidth: 1,
-    borderColor: THEME.colors.accentCyan,
-  },
-  decoderChipText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  hudIconBtn: {
-    width: 36,
-    height: 36,
+    fontWeight: '600',
+    backgroundColor: 'rgba(16,18,20,0.92)',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  bottomHudBar: {
-    padding: THEME.spacing.md,
-    gap: 10,
-    marginBottom: 8,
-  },
-  quickPillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  toolPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: THEME.radius.pill,
-    backgroundColor: 'rgba(4, 8, 18, 0.7)',
-    borderWidth: 1,
-    borderColor: THEME.colors.borderSpecular,
-  },
-  toolPillActive: {
-    backgroundColor: THEME.colors.accentCobalt,
-    borderColor: THEME.colors.accentCyan,
-  },
-  toolPillText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  seekBarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  timeCodeText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 11,
-    fontFamily: THEME.typography.monoFamily,
-  },
-  progressTrackHitbox: {
-    flex: 1,
-    paddingVertical: 8,
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     overflow: 'hidden',
-    position: 'relative',
   },
-  progressFill: {
-    height: '100%',
-    backgroundColor: THEME.colors.accentElectric,
-  },
-  abMarker: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 3,
-    backgroundColor: THEME.colors.statusWarning,
-  },
-  transportRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  playPauseMainOrb: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: THEME.colors.accentCobalt,
-    borderWidth: 1.5,
-    borderColor: THEME.colors.accentCyan,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  unlockWrap: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  unlock: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  errorWrap: { position: 'absolute', left: 16, right: 16 },
+  errorCard: { backgroundColor: C.s2, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  errorText: { color: C.fg, fontSize: 13, flex: 1 },
+  errorBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: C.accent, justifyContent: 'center' },
+  errorBtnText: { color: C.accentInk, fontSize: 13, fontWeight: '700' },
+  // Mini player dock. bottom: 100 is kept as is; the integrator wires it to the tab bar.
   miniDockWrapper: {
     position: 'absolute',
     left: 16,
@@ -1246,15 +991,13 @@ const styles = StyleSheet.create({
     width: 96,
     height: 56,
     borderRadius: THEME.radius.sm,
-    overflow: 'hidden',
-    backgroundColor: '#000',
-    borderWidth: 1,
-    borderColor: THEME.colors.borderSpecular,
   },
-  miniExpandBadge: {
+  miniBadge: {
     position: 'absolute',
-    bottom: 4,
-    right: 4,
+    left: 8 + 96 - 22,
+    top: 8 + 56 - 22,
+    zIndex: 3,
+    elevation: 3,
     backgroundColor: 'rgba(4, 8, 18, 0.78)',
     padding: 3,
     borderRadius: 4,
@@ -1262,6 +1005,8 @@ const styles = StyleSheet.create({
   miniMetaBox: {
     flex: 1,
     gap: 3,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   miniTitle: {
     color: THEME.colors.textPrimary,
@@ -1285,9 +1030,9 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.accentElectric,
   },
   miniIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: THEME.colors.glassSurfaceLight,
     justifyContent: 'center',
     alignItems: 'center',
