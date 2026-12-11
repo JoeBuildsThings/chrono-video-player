@@ -8,6 +8,7 @@ import { DecoderMode } from '../../core/types';
 import { C, T } from '../tokens';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
+import { CrashTestTrigger } from '../../crash/CrashTestTrigger';
 
 const GITHUB_PROFILE = 'https://github.com/JoeBuildsThings';
 
@@ -131,7 +132,9 @@ export const SettingsTab: React.FC = () => {
           <Ionicons name="open-outline" size={18} color={C.muted} />
         </Pressable>
         <Row label="Version">
-          <Text style={T.meta}>{version}</Text>
+          <CrashTestTrigger>
+            <Text style={T.meta}>{version}</Text>
+          </CrashTestTrigger>
         </Row>
       </View>
     </ScrollView>
