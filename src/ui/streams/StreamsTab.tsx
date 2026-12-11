@@ -130,18 +130,31 @@ export const StreamsTab: React.FC = () => {
           }}
           onSubmitEditing={() => submit()}
           placeholder="Paste a link"
-          placeholderTextColor={C.faint}
+          placeholderTextColor={C.muted}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
           returnKeyType="go"
           style={styles.input}
         />
-        <Pressable onPress={paste} style={styles.pasteBtn} accessibilityLabel="Paste">
+        <Pressable
+          onPress={paste}
+          style={styles.pasteBtn}
+          hitSlop={2}
+          accessibilityRole="button"
+          accessibilityLabel="Paste link from clipboard"
+        >
           <Ionicons name="clipboard-outline" size={18} color={C.fg} />
         </Pressable>
       </View>
-      <Pressable style={[pillStyles.primary, styles.go, (!url.trim() || busy) && { opacity: 0.5 }]} disabled={!url.trim() || busy} onPress={() => submit()}>
+      <Pressable
+        style={[pillStyles.primary, styles.go, (!url.trim() || busy) && { opacity: 0.5 }]}
+        disabled={!url.trim() || busy}
+        onPress={() => submit()}
+        accessibilityRole="button"
+        accessibilityLabel="Play link"
+        accessibilityState={{ disabled: !url.trim() || busy, busy }}
+      >
         {busy ? <ActivityIndicator color={C.accentInk} /> : <Ionicons name="play" size={18} color={C.accentInk} />}
         <Text style={pillStyles.primaryText}>{busy ? 'Reading link' : 'Play'}</Text>
       </Pressable>
@@ -165,7 +178,15 @@ export const StreamsTab: React.FC = () => {
               {(['auto', ...yt.qualities] as Quality[]).map((q) => {
                 const on = q === quality;
                 return (
-                  <Pressable key={String(q)} style={[styles.q, on && styles.qOn]} onPress={() => setQuality(q)}>
+                  <Pressable
+                    key={String(q)}
+                    style={[styles.q, on && styles.qOn]}
+                    onPress={() => setQuality(q)}
+                    hitSlop={{ top: 7, bottom: 7 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={q === 'auto' ? 'Auto quality' : `${q} p quality`}
+                    accessibilityState={{ selected: on }}
+                  >
                     <Text style={[styles.qText, on && styles.qTextOn]}>{q === 'auto' ? 'Auto' : `${q}p`}</Text>
                   </Pressable>
                 );
@@ -173,11 +194,21 @@ export const StreamsTab: React.FC = () => {
             </View>
           )}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-            <Pressable style={[pillStyles.primary, { flex: 1 }]} onPress={() => playYouTube(false)}>
+            <Pressable
+              style={[pillStyles.primary, { flex: 1 }]}
+              onPress={() => playYouTube(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Play video"
+            >
               <Ionicons name="play" size={18} color={C.accentInk} />
               <Text style={pillStyles.primaryText}>Play</Text>
             </Pressable>
-            <Pressable style={[pillStyles.tonal, { flex: 1 }]} onPress={() => playYouTube(true)}>
+            <Pressable
+              style={[pillStyles.tonal, { flex: 1 }]}
+              onPress={() => playYouTube(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Play audio only"
+            >
               <Ionicons name="headset-outline" size={18} color={C.fg} />
               <Text style={pillStyles.tonalText}>Audio only</Text>
             </Pressable>
@@ -200,6 +231,8 @@ export const StreamsTab: React.FC = () => {
       renderItem={({ item: e }) => (
         <Pressable
           style={styles.recent}
+          accessibilityRole="button"
+          accessibilityLabel={`Play ${e.title}`}
           onPress={() => {
             setUrl(e.url);
             submit(e.url);

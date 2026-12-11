@@ -25,7 +25,15 @@ function Segmented<V extends string | number>({
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} style={[styles.segItem, on && styles.segOn]}>
+          <Pressable
+            key={String(o.value)}
+            onPress={() => onChange(o.value)}
+            style={[styles.segItem, on && styles.segOn]}
+            hitSlop={{ top: 6, bottom: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={`${o.label}`}
+            accessibilityState={{ selected: on }}
+          >
             <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
           </Pressable>
         );
@@ -107,6 +115,8 @@ export const SettingsTab: React.FC = () => {
       <View style={styles.card}>
         <Pressable
           style={styles.row}
+          accessibilityRole="button"
+          accessibilityLabel="Clear watch history"
           onPress={() =>
             Alert.alert('Clear watch history?', undefined, [
               { text: 'Cancel', style: 'cancel' },
@@ -120,7 +130,12 @@ export const SettingsTab: React.FC = () => {
 
       <Text style={styles.group}>About</Text>
       <View style={styles.card}>
-        <Pressable style={styles.row} onPress={() => Linking.openURL(GITHUB_PROFILE)} accessibilityRole="link">
+        <Pressable
+          style={styles.row}
+          onPress={() => Linking.openURL(GITHUB_PROFILE)}
+          accessibilityRole="link"
+          accessibilityLabel="Open JoeBuildsThings on GitHub"
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Ionicons name="logo-github" size={22} color={C.fg} />
             <View>

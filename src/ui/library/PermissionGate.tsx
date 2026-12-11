@@ -49,6 +49,8 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
             style={styles.primaryButton}
             activeOpacity={0.85}
             onPress={() => Linking.openSettings()}
+            accessibilityRole="button"
+            accessibilityLabel="Open system settings"
           >
             <Ionicons name="settings-outline" size={18} color={THEME.colors.textPrimary} />
             <Text style={styles.primaryButtonText}>Open System Settings</Text>
@@ -58,6 +60,8 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
             style={styles.primaryButton}
             activeOpacity={0.85}
             onPress={onRequestPermission}
+            accessibilityRole="button"
+            accessibilityLabel="Grant media access"
           >
             <Ionicons name="lock-open-outline" size={18} color="#FFFFFF" />
             <Text style={styles.primaryButtonText}>Grant Media Access</Text>
@@ -72,6 +76,9 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
             style={styles.secondaryButton}
             activeOpacity={0.8}
             onPress={onPickExternalVideo}
+            hitSlop={{ top: 4, bottom: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel="Pick a video file"
           >
             <Ionicons name="document-attach-outline" size={16} color={THEME.colors.accentCyan} />
             <Text style={styles.secondaryButtonText}>Pick Video File</Text>
@@ -81,6 +88,9 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
             style={styles.secondaryButton}
             activeOpacity={0.8}
             onPress={onOpenNetworkStream}
+            hitSlop={{ top: 4, bottom: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel="Open a network stream"
           >
             <Ionicons name="globe-outline" size={16} color={THEME.colors.accentCyan} />
             <Text style={styles.secondaryButtonText}>Network Stream</Text>
@@ -171,7 +181,7 @@ const styles = StyleSheet.create({
   },
   fallbackLabel: {
     fontSize: 12,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     textAlign: 'center',
     marginBottom: THEME.spacing.sm,
   },

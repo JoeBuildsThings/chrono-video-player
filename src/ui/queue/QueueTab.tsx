@@ -9,6 +9,8 @@ import { clock } from '../common/format';
 import { openWithDefaults } from '../openVideo';
 import { TAB_BAR_SPACE } from '../shell/TabBar';
 
+const HIT_SLOP = { top: 2, bottom: 2, left: 4, right: 4 };
+
 export const QueueTab: React.FC = () => {
   const playlist = usePlayerStore((s) => s.playlist);
   const activeId = usePlayerStore((s) => s.activeVideo?.id);
@@ -31,7 +33,12 @@ export const QueueTab: React.FC = () => {
         const playing = v.id === activeId;
         return (
           <View style={styles.row}>
-            <Pressable style={styles.main} onPress={() => openWithDefaults(v, playlist)}>
+            <Pressable
+              style={styles.main}
+              onPress={() => openWithDefaults(v, playlist)}
+              accessibilityRole="button"
+              accessibilityLabel={`Play ${v.title}`}
+            >
               <Text style={[styles.index, playing && { color: C.accent }]}>{playing ? '' : index + 1}</Text>
               {playing && <Ionicons name="volume-high" size={14} color={C.accent} style={styles.playingIcon} />}
               <Thumb uri={v.uri} remote={v.thumbnail} style={styles.thumb} duration={v.duration ? clock(v.duration) : undefined} />
@@ -39,18 +46,35 @@ export const QueueTab: React.FC = () => {
                 {v.title}
               </Text>
             </Pressable>
-            <Pressable style={styles.hit} disabled={index === 0} onPress={() => moveInQueue(index, index - 1)} accessibilityLabel="Move up">
+            <Pressable
+              style={styles.hit}
+              hitSlop={HIT_SLOP}
+              disabled={index === 0}
+              onPress={() => moveInQueue(index, index - 1)}
+              accessibilityRole="button"
+              accessibilityLabel={`Move ${v.title} up`}
+              accessibilityState={{ disabled: index === 0 }}
+            >
               <Ionicons name="chevron-up" size={20} color={index === 0 ? C.line : C.muted} />
             </Pressable>
             <Pressable
               style={styles.hit}
+              hitSlop={HIT_SLOP}
               disabled={index === playlist.length - 1}
               onPress={() => moveInQueue(index, index + 1)}
-              accessibilityLabel="Move down"
+              accessibilityRole="button"
+              accessibilityLabel={`Move ${v.title} down`}
+              accessibilityState={{ disabled: index === playlist.length - 1 }}
             >
               <Ionicons name="chevron-down" size={20} color={index === playlist.length - 1 ? C.line : C.muted} />
             </Pressable>
-            <Pressable style={styles.hit} onPress={() => removeFromQueue(v.id)} accessibilityLabel="Remove">
+            <Pressable
+              style={styles.hit}
+              hitSlop={HIT_SLOP}
+              onPress={() => removeFromQueue(v.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${v.title} from queue`}
+            >
               <Ionicons name="close" size={20} color={C.muted} />
             </Pressable>
           </View>
@@ -63,9 +87,9 @@ export const QueueTab: React.FC = () => {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 8 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  index: { width: 20, textAlign: 'center', color: C.faint, fontFamily: 'monospace', fontSize: 12 },
+  index: { width: 20, textAlign: 'center', color: C.muted, fontFamily: 'monospace', fontSize: 12 },
   playingIcon: { position: 'absolute', left: 3 },
   thumb: { width: 104, aspectRatio: 16 / 9 },
-  hit: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  hit: { width: 40, height: 44, marginHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', paddingVertical: 48, marginHorizontal: 20, borderRadius: 28, backgroundColor: C.s1 },
 });

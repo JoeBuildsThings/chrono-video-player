@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  badgeText: { color: C.fg, fontSize: 10.5, fontFamily: 'monospace' },
+  badgeText: { color: C.fg, fontSize: 12, fontFamily: 'monospace' },
   track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.15)' },
   fill: { height: 3, backgroundColor: C.accent },
 });
