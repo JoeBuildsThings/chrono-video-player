@@ -27,6 +27,7 @@ import { GlassPanel } from '../common/GlassPanel';
 import { Thumb } from '../common/Thumb';
 import { THEME } from '../../core/constants/theme';
 import { C } from '../tokens';
+import { MINI_PLAYER_GAP, useTabBarHeight } from '../shell/TabBar';
 import {
   beginReload,
   initialResumeState,
@@ -81,6 +82,7 @@ function nextDecoder(mode: DecoderMode): DecoderMode {
 export const VideoPlayerScreen: React.FC = () => {
   useKeepAwake();
   const insets = useSafeAreaInsets();
+  const tabBarHeight = useTabBarHeight();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
 
@@ -656,7 +658,13 @@ export const VideoPlayerScreen: React.FC = () => {
   if (isMinimized) {
     const expand = usePlayerStore.getState().expandPlayer;
     return (
-      <View style={styles.miniDockWrapper} pointerEvents="box-none">
+      <View
+        style={[
+          styles.miniDockWrapper,
+          { bottom: tabBarHeight + MINI_PLAYER_GAP, left: 16 + insets.left, right: 16 + insets.right },
+        ]}
+        pointerEvents="box-none"
+      >
         {videoView}
         <GlassPanel style={styles.miniDockCard} intensity={55} heavy activeBorder>
           <Pressable style={styles.miniVideoPreview} onPress={expand} accessibilityRole="button" accessibilityLabel="Open full player" />
@@ -978,12 +986,9 @@ const styles = StyleSheet.create({
   errorText: { color: C.fg, fontSize: 13, flex: 1 },
   errorBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: C.accent, justifyContent: 'center' },
   errorBtnText: { color: C.accentInk, fontSize: 13, fontWeight: '700' },
-  // Mini player dock. bottom: 100 is kept as is; the integrator wires it to the tab bar.
+  // Mini player dock; bottom, left and right are set inline to sit above the tab bar.
   miniDockWrapper: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 100,
     zIndex: 60,
   },
   miniDockCard: {
