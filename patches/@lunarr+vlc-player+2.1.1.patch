@@ -1,5 +1,120 @@
+diff --git a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/NowPlayingService.kt b/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/NowPlayingService.kt
+index 39ebbf5..8b569b6 100644
+--- a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/NowPlayingService.kt
++++ b/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/NowPlayingService.kt
+@@ -1,5 +1,6 @@
+ package com.lunarr.vlcplayer
+ 
++import android.app.Notification
+ import android.app.NotificationChannel
+ import android.app.NotificationManager
+ import android.app.PendingIntent
+@@ -54,6 +55,37 @@ class NowPlayingService : Service() {
+             })
+         }
+         mediaSession.isActive = true
++        // startForegroundService obliges a startForeground call within seconds,
++        // or Android kills the app. Satisfy it now, not on the first playing push.
++        goForeground(placeholderNotification())
++        starting = false
++    }
++
++    private fun placeholderNotification(): Notification =
++        NotificationCompat.Builder(this, CHANNEL_ID)
++            .setSmallIcon(R.drawable.ic_vlc_now_playing)
++            .setContentTitle("Now Playing")
++            .setStyle(MediaStyle().setMediaSession(mediaSession.sessionToken))
++            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
++            .setOnlyAlertOnce(true)
++            .build()
++
++    private fun goForeground(notification: Notification) {
++        try {
++            if (Build.VERSION.SDK_INT >= 34) {
++                startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
++            } else {
++                startForeground(NOTIFICATION_ID, notification)
++            }
++        } catch (e: Exception) {
++            Log.w(TAG, "Could not enter the foreground", e)
++            stopSelf()
++        }
++    }
++
++    private fun finish() {
++        stopForeground(STOP_FOREGROUND_REMOVE)
++        stopSelf()
+     }
+ 
+     /**
+@@ -133,11 +165,7 @@ class NowPlayingService : Service() {
+             .build()
+ 
+         if (playing) {
+-            if (Build.VERSION.SDK_INT >= 34) {
+-                startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+-            } else {
+-                startForeground(NOTIFICATION_ID, notification)
+-            }
++            goForeground(notification)
+         } else {
+             stopForeground(STOP_FOREGROUND_DETACH)
+             manager.notify(NOTIFICATION_ID, notification)
+@@ -167,6 +195,12 @@ class NowPlayingService : Service() {
+         when (intent?.action) {
+             "PLAY" -> listener?.onPlay()
+             "PAUSE" -> listener?.onPause()
++            null -> if (stopRequested) {
++                // The player asked to stop before this service existed. It has
++                // been foreground since onCreate, so stopping now is safe.
++                stopRequested = false
++                finish()
++            }
+         }
+         return START_NOT_STICKY
+     }
+@@ -197,7 +231,17 @@ class NowPlayingService : Service() {
+ 
+         var listener: NowPlayingListener? = null
+ 
++        // A start was requested and onCreate has not run yet.
++        @Volatile
++        private var starting = false
++
++        // stop() arrived while starting; stopService then would kill the app.
++        @Volatile
++        private var stopRequested = false
++
+         fun start(context: Context) {
++            if (starting) return
++            stopRequested = false
+             try {
+                 val intent = Intent(context, NowPlayingService::class.java)
+                 if (Build.VERSION.SDK_INT >= 26) {
+@@ -205,14 +249,20 @@ class NowPlayingService : Service() {
+                 } else {
+                     context.startService(intent)
+                 }
++                starting = true
+             } catch (e: Exception) {
+                 Log.w(TAG, "Could not start now playing service", e)
+             }
+         }
+ 
+         fun stop(context: Context) {
++            val service = instance
++            if (service == null) {
++                if (starting) stopRequested = true
++                return
++            }
+             try {
+-                context.stopService(Intent(context, NowPlayingService::class.java))
++                service.finish()
+             } catch (e: Exception) {
+                 Log.w(TAG, "Could not stop now playing service", e)
+             }
 diff --git a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt b/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt
-index 63c19ea..f957e43 100644
+index 63c19ea..d509a4a 100644
 --- a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt
 +++ b/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/VLCPlayerView.kt
 @@ -7,6 +7,7 @@ import android.graphics.SurfaceTexture
@@ -36,7 +151,16 @@ index 63c19ea..f957e43 100644
                      // Has a scheme, so treat it as a URL MRL and let the Uri
                      // carry the scheme (https, rtsp, blob, ...). Without this
                      // libvlc opens the whole string as a local file path.
-@@ -350,6 +361,8 @@ class VLCPlayerView(context: ThemedReactContext) :
+@@ -332,6 +343,8 @@ class VLCPlayerView(context: ThemedReactContext) :
+             }
+ 
+             player.media = media
++            // The player keeps its own reference; drop ours as the VLC app does.
++            media.release()
+             player.scale = 0f
+ 
+             if (!vout.areViewsAttached()) {
+@@ -350,6 +363,8 @@ class VLCPlayerView(context: ThemedReactContext) :
              emit("onLoadStart", Arguments.createMap())
          } catch (e: Exception) {
              Log.e(TAG, "Error creating player", e)
@@ -45,7 +169,19 @@ index 63c19ea..f957e43 100644
          }
      }
  
-@@ -368,6 +381,8 @@ class VLCPlayerView(context: ThemedReactContext) :
+@@ -362,12 +377,20 @@ class VLCPlayerView(context: ThemedReactContext) :
+         shouldResumePlaying = false
+         val lib = libvlc ?: return
+         mediaPlayer?.let {
++            // Late events from a player being torn down must not reach the next
++            // one (they fired onEnd or onError for the new video).
++            it.setEventListener(null)
+             it.stop()
+             it.vlcVout.detachViews()
++            // Without this the native player, and the LibVLC instance it holds,
++            // leaked on every source change, decoder change and remount.
++            it.release()
+         }
          mediaPlayer = null
          lib.release()
          libvlc = null
@@ -54,3 +190,17 @@ index 63c19ea..f957e43 100644
      }
  
      // ---- Public API (called from the manager) ----
+@@ -900,7 +923,12 @@ class VLCPlayerView(context: ThemedReactContext) :
+     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+     }
+ 
+-    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = true
++    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
++        // Detach so VLC stops drawing into a released surface, and so
++        // onSurfaceTextureAvailable attaches the new one instead of skipping it.
++        mediaPlayer?.vlcVout?.let { if (it.areViewsAttached()) it.detachViews() }
++        return true
++    }
+ 
+     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+     }
