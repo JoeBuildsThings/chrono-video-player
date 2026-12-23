@@ -9,7 +9,8 @@ import { Thumb } from '../common/Thumb';
 import { ScreenHeader, pillStyles } from '../common/ScreenHeader';
 import { clock, resolutionLabel } from '../common/format';
 import { openWithDefaults } from '../openVideo';
-import { TAB_BAR_SPACE } from '../shell/TabBar';
+import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
+import { LibraryLoading, LibraryNotices, LimitedAccessBanner } from './LibraryNotices';
 
 function totalTime(f: VideoFolder): string {
   const mins = Math.round(f.totalDuration / 60000);
@@ -18,6 +19,8 @@ function totalTime(f: VideoFolder): string {
 
 export const FoldersTab: React.FC = () => {
   const folders = useLibraryStore((s) => s.folders);
+  const isLoading = useLibraryStore((s) => s.isLoading);
+  const error = useLibraryStore((s) => s.error);
   const enqueue = usePlayerStore((s) => s.enqueue);
   const [open, setOpen] = useState<VideoFolder | null>(null);
 
@@ -27,7 +30,7 @@ export const FoldersTab: React.FC = () => {
       <FlatList
         data={current.videos}
         keyExtractor={(v) => v.id}
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
+        contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}
         ListHeaderComponent={
           <View>
             <Pressable
@@ -40,6 +43,7 @@ export const FoldersTab: React.FC = () => {
               <Ionicons name="arrow-back" size={20} color={C.fg} />
             </Pressable>
             <ScreenHeader title={current.name} subtitle={`${current.videoCount} videos · ${totalTime(current)}`} />
+            <LibraryNotices />
           </View>
         }
         renderItem={({ item: v }) => (
@@ -73,17 +77,35 @@ export const FoldersTab: React.FC = () => {
     );
   }
 
+  if (isLoading && folders.length === 0 && !error) {
+    return (
+      <View style={styles.fill}>
+        <ScreenHeader title="Folders" />
+        <LimitedAccessBanner />
+        <LibraryLoading />
+      </View>
+    );
+  }
+
   return (
     <FlatList
       data={folders}
       keyExtractor={(f) => f.id}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
-      ListHeaderComponent={<ScreenHeader title="Folders" subtitle={`${folders.length} folders`} />}
-      ListEmptyComponent={
-        <View style={styles.empty}>
-          <Ionicons name="folder-open-outline" size={30} color={C.muted} />
-          <Text style={[T.title, { marginTop: 14 }]}>No folders</Text>
+      contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}
+      ListHeaderComponent={
+        <View>
+          <ScreenHeader title="Folders" subtitle={`${folders.length} folders`} />
+          <LibraryNotices />
         </View>
+      }
+      ListEmptyComponent={
+        // With an error and nothing listed, the error notice in the header is the whole state.
+        error ? undefined : (
+          <View style={styles.empty}>
+            <Ionicons name="folder-open-outline" size={30} color={C.muted} />
+            <Text style={[T.title, { marginTop: 14 }]}>No folders</Text>
+          </View>
+        )
       }
       renderItem={({ item: f }) => (
         <Pressable
@@ -109,6 +131,7 @@ export const FoldersTab: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   folder: { flexDirection: 'row', alignItems: 'center', gap: 16, marginHorizontal: 12, padding: 8, paddingRight: 16 },
   cover: { width: 88, aspectRatio: 1 },
   folderName: { color: C.fg, fontSize: 17, fontWeight: '600' },

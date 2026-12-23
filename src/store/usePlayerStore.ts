@@ -6,6 +6,7 @@ import {
   SubtitleTrack,
   VideoItem,
 } from '../core/types';
+import { SUBTITLE_PX, useSettingsStore } from './useSettingsStore';
 
 interface PlayerState {
   activeVideo: VideoItem | null;
@@ -35,7 +36,10 @@ interface PlayerState {
   sleepTimerRemainingSec: number | null;
   isBackgroundAudioEnabled: boolean;
 
+  /** Starts a new playback session: every player value comes from the Settings defaults. */
   openVideo: (video: VideoItem, queue?: VideoItem[], resumeMs?: number) => void;
+  /** Moves within the queue: keeps session speed, background play and subtitle size; decoder resets to the default. */
+  playFromQueue: (video: VideoItem) => void;
   minimizePlayer: () => void;
   expandPlayer: () => void;
   closePlayer: () => void;
@@ -51,7 +55,6 @@ interface PlayerState {
   setVolumeBoost: (vol: number) => void;
   toggleMute: () => void;
   setBrightness: (val: number) => void;
-  cycleDecoderMode: () => void;
   cycleAspectRatio: () => void;
   setZoomScale: (scale: number) => void;
   setABPointA: (ms: number) => void;
@@ -76,8 +79,29 @@ interface PlayerState {
   playPrevInQueue: () => VideoItem | null;
 }
 
-const ASPECT_ORDER: AspectRatioMode[] = ['FIT', 'FILL', 'STRETCH', '16:9', '4:3'];
-const DECODER_ORDER: DecoderMode[] = ['HW+', 'HW', 'SW'];
+export const ASPECT_ORDER: AspectRatioMode[] = ['FIT', 'FILL', 'STRETCH', '16:9', '4:3'];
+export const DECODER_ORDER: DecoderMode[] = ['HW+', 'HW', 'SW'];
+
+/** Values reset for every video, whether opened fresh or from the queue. */
+const perVideoReset = (video: VideoItem, resumeMs: number) => ({
+  activeVideo: video,
+  isMinimized: false,
+  isPlaying: true,
+  positionMs: resumeMs,
+  durationMs: video.duration || 0,
+  isBuffering: true,
+  isHudVisible: true,
+  isLocked: false,
+  zoomScale: 1.0,
+  abRepeat: { enabled: false, pointAMs: null, pointBMs: null },
+  // External subtitle files belong to the video they were loaded for.
+  subtitleTracks: [],
+  activeSubtitleId: null,
+  subtitleOffsetMs: 0,
+  audioOffsetMs: 0,
+  // Per video, like Next Player: the decoder always starts from the default.
+  decoderMode: useSettingsStore.getState().defaultDecoder,
+});
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   activeVideo: null,
@@ -107,20 +131,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   sleepTimerRemainingSec: null,
   isBackgroundAudioEnabled: false,
 
-  openVideo: (video, queue = [video], resumeMs = 0) =>
+  openVideo: (video, queue = [video], resumeMs = 0) => {
+    // Read only: the player never writes to the Settings defaults.
+    const defaults = useSettingsStore.getState();
     set({
-      activeVideo: video,
+      ...perVideoReset(video, resumeMs),
       playlist: queue.length ? queue : [video],
-      isMinimized: false,
-      isPlaying: true,
-      positionMs: resumeMs,
-      durationMs: video.duration || 0,
-      isBuffering: true,
-      isHudVisible: true,
-      isLocked: false,
-      zoomScale: 1.0,
-      abRepeat: { enabled: false, pointAMs: null, pointBMs: null },
-    }),
+      playbackSpeed: defaults.defaultSpeed,
+      isBackgroundAudioEnabled: defaults.backgroundAudio,
+      subtitleFontSize: SUBTITLE_PX[defaults.subtitleSize],
+    });
+  },
+
+  playFromQueue: (video) => set(perVideoReset(video, 0)),
 
   minimizePlayer: () => set({ isMinimized: true, isLocked: false }),
 
@@ -167,13 +190,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   setBrightness: (val) =>
     set({ brightness: Math.max(0.02, Math.min(1.0, Number(val.toFixed(2)))) }),
-
-  cycleDecoderMode: () =>
-    set((state) => {
-      const idx = DECODER_ORDER.indexOf(state.decoderMode);
-      const next = DECODER_ORDER[(idx + 1) % DECODER_ORDER.length];
-      return { decoderMode: next };
-    }),
 
   cycleAspectRatio: () =>
     set((state) => {
@@ -274,7 +290,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const idx = playlist.findIndex((v) => v.id === activeVideo.id);
     if (idx === -1 || idx + 1 >= playlist.length) return null;
     const nextVideo = playlist[idx + 1];
-    get().openVideo(nextVideo, playlist, 0);
+    get().playFromQueue(nextVideo);
     return nextVideo;
   },
 
@@ -284,7 +300,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const idx = playlist.findIndex((v) => v.id === activeVideo.id);
     if (idx <= 0) return null;
     const prevVideo = playlist[idx - 1];
-    get().openVideo(prevVideo, playlist, 0);
+    get().playFromQueue(prevVideo);
     return prevVideo;
   },
 }));

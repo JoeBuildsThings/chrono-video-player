@@ -43,7 +43,7 @@ export const THEME = {
 
 export const EQ_PRESETS = [
   { id: 'flat', name: 'Flat', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-  { id: 'cinema', name: 'VLC Cinema', bands: [4, 3, 2, 0, -1, 1, 3, 4, 3, 2] },
+  { id: 'cinema', name: 'Cinema', bands: [4, 3, 2, 0, -1, 1, 3, 4, 3, 2] },
   { id: 'bass', name: 'Bass Boost', bands: [7, 6, 4, 2, 0, 0, 1, 1, 2, 2] },
   { id: 'vocal', name: 'Clear Dialogue', bands: [-3, -2, 0, 3, 5, 5, 3, 1, 0, -1] },
   { id: 'night', name: 'Night', bands: [-3, -2, 0, 2, 3, 2, 1, 0, -1, -2] },

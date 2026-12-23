@@ -1,33 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import * as VideoThumbnails from 'expo-video-thumbnails';
 import { Ionicons } from '@expo/vector-icons';
 import { C } from '../tokens';
-
-// Session cache so a frame is only extracted once per file.
-const cache = new Map<string, string | null>();
-const pending = new Map<string, Promise<string | null>>();
-
-function frameFor(uri: string): Promise<string | null> {
-  if (cache.has(uri)) return Promise.resolve(cache.get(uri) ?? null);
-  const inflight = pending.get(uri);
-  if (inflight) return inflight;
-  const job = VideoThumbnails.getThumbnailAsync(uri, { time: 12000, quality: 0.6 })
-    .then((r) => r.uri)
-    .catch(() =>
-      VideoThumbnails.getThumbnailAsync(uri, { time: 0, quality: 0.6 })
-        .then((r) => r.uri)
-        .catch(() => null)
-    )
-    .then((result) => {
-      cache.set(uri, result);
-      pending.delete(uri);
-      return result;
-    });
-  pending.set(uri, job);
-  return job;
-}
+import { cachedThumbnail, forgetThumbnail, requestThumbnail } from '../../services/thumbnail.service';
 
 interface ThumbProps {
   uri?: string;
@@ -39,24 +15,30 @@ interface ThumbProps {
 }
 
 export const Thumb: React.FC<ThumbProps> = ({ uri, remote, style, radius = 12, duration, progress = 0 }) => {
-  const [src, setSrc] = useState<string | null>(remote ?? (uri ? cache.get(uri) ?? null : null));
+  const [src, setSrc] = useState<string | null>(remote ?? (uri ? cachedThumbnail(uri) ?? null : null));
+  const [retried, setRetried] = useState(false);
 
   useEffect(() => {
-    let alive = true;
     if (remote) {
       setSrc(remote);
-    } else if (uri && !uri.startsWith('http')) {
-      frameFor(uri).then((r) => alive && setSrc(r));
+      return undefined;
     }
-    return () => {
-      alive = false;
-    };
-  }, [uri, remote]);
+    if (!uri || uri.startsWith('http')) return undefined;
+    return requestThumbnail(uri, setSrc);
+  }, [uri, remote, retried]);
+
+  // A cached frame whose file Android cleared fails to load: forget it and extract once more.
+  const onImageError = () => {
+    if (!uri || remote || retried) return;
+    forgetThumbnail(uri);
+    setSrc(null);
+    setRetried(true);
+  };
 
   return (
     <View style={[styles.box, { borderRadius: radius }, style]}>
       {src ? (
-        <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={onImageError} />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.empty]}>
           <Ionicons name="film-outline" size={22} color={C.faint} />

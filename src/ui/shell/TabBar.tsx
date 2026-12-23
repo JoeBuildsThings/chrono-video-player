@@ -14,13 +14,38 @@ const TABS: { id: TabId; label: string; icon: keyof typeof Ionicons.glyphMap; ac
   { id: 'settings', label: 'Settings', icon: 'settings-outline', active: 'settings' },
 ];
 
-export const TAB_BAR_SPACE = 104;
+/** Height of the row of tab items, without the bottom safe area inset. */
+export const TAB_BAR_HEIGHT = 64;
 
+/** Gap between the top of the tab bar and the minimised mini player. */
+export const MINI_PLAYER_GAP = 12;
+
+/**
+ * Bottom padding for the scrolling content of every tab. The bar is part of the
+ * layout flow (content ends at its top edge), so this only has to keep the last
+ * item clear of the minimised mini player: gap 12 + dock 72 + 16 breathing room.
+ */
+export const TAB_CONTENT_BOTTOM = 100;
+
+/** Full height the bar takes from the bottom edge of the screen, inset included. */
+export function useTabBarHeight(): number {
+  const insets = useSafeAreaInsets();
+  return TAB_BAR_HEIGHT + insets.bottom;
+}
+
+/**
+ * Bottom navigation pinned to the screen edge. Render it in the normal layout
+ * flow below a flex 1 content area: its solid background fills the gesture or
+ * button navigation area and the side insets keep the items clear in landscape.
+ */
 export const TabBar: React.FC<{ tab: TabId; onChange: (t: TabId) => void }> = ({ tab, onChange }) => {
   const insets = useSafeAreaInsets();
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) + 4 }]}>
-      <View style={styles.bar}>
+    <View
+      accessibilityRole="tablist"
+      style={[styles.bar, { paddingBottom: insets.bottom, paddingLeft: insets.left + 6, paddingRight: insets.right + 6 }]}
+    >
+      <View style={styles.row}>
         {TABS.map((t) => {
           const on = t.id === tab;
           return (
@@ -45,20 +70,13 @@ export const TabBar: React.FC<{ tab: TabId; onChange: (t: TabId) => void }> = ({
 };
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 16, right: 16, zIndex: 40 },
   bar: {
-    height: 64,
-    borderRadius: 32,
     backgroundColor: C.nav,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    elevation: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.6,
-    shadowRadius: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.line,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  row: { height: TAB_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center' },
+  item: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 2 },
   indicator: { height: 32, width: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   indicatorOn: { backgroundColor: C.accentSoft },
   label: { fontSize: 12, fontWeight: '500', color: C.muted },

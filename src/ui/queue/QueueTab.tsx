@@ -7,7 +7,7 @@ import { Thumb } from '../common/Thumb';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { clock } from '../common/format';
 import { openWithDefaults } from '../openVideo';
-import { TAB_BAR_SPACE } from '../shell/TabBar';
+import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 
 const HIT_SLOP = { top: 2, bottom: 2, left: 4, right: 4 };
 
@@ -21,7 +21,7 @@ export const QueueTab: React.FC = () => {
     <FlatList
       data={playlist}
       keyExtractor={(v) => v.id}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
+      contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}
       ListHeaderComponent={<ScreenHeader title="Queue" subtitle={playlist.length ? `${playlist.length} videos` : undefined} />}
       ListEmptyComponent={
         <View style={styles.empty}>

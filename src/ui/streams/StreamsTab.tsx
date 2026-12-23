@@ -11,7 +11,7 @@ import { Thumb } from '../common/Thumb';
 import { ScreenHeader, SectionTitle, pillStyles } from '../common/ScreenHeader';
 import { clock, hostOf } from '../common/format';
 import { openWithDefaults } from '../openVideo';
-import { TAB_BAR_SPACE } from '../shell/TabBar';
+import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 
 function kindOf(url: string): StreamEntry['kind'] {
   if (isYouTubeUrl(url)) return 'youtube';
@@ -227,7 +227,7 @@ export const StreamsTab: React.FC = () => {
       keyExtractor={(e) => e.url}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={header}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
+      contentContainerStyle={{ paddingBottom: TAB_CONTENT_BOTTOM }}
       renderItem={({ item: e }) => (
         <Pressable
           style={styles.recent}
