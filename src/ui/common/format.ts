@@ -30,6 +30,16 @@ export function shortDate(ts: number): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+/** Readable name for a direct link. A stray % is legal in a pasted link but breaks decoding, so keep it as is. */
+export function nameFromUrl(url: string): string {
+  const last = url.split(/[?#]/)[0].split('/').pop() || hostOf(url);
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
 export function hostOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');

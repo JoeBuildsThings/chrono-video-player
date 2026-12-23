@@ -9,7 +9,7 @@ import { isYouTubeUrl, playableFor, Quality, resolveYouTube, YouTubeInfo } from 
 import { C, T } from '../tokens';
 import { Thumb } from '../common/Thumb';
 import { ScreenHeader, SectionTitle, pillStyles } from '../common/ScreenHeader';
-import { clock, hostOf } from '../common/format';
+import { clock, hostOf, nameFromUrl } from '../common/format';
 import { openWithDefaults } from '../openVideo';
 import { TAB_CONTENT_BOTTOM } from '../shell/TabBar';
 
@@ -39,7 +39,7 @@ export const StreamsTab: React.FC = () => {
     }
     const clean = check.data;
     const kind = kindOf(clean);
-    const name = title || decodeURIComponent(clean.split('/').pop()?.split('?')[0] || hostOf(clean));
+    const name = title || nameFromUrl(clean);
     await addStreamToHistory({ url: clean, title: name, kind, at: Date.now() });
     const item: VideoItem = {
       id: `net_${clean}`,
