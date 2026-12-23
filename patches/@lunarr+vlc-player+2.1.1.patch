@@ -1,3 +1,16 @@
+diff --git a/node_modules/@lunarr/vlc-player/android/build.gradle b/node_modules/@lunarr/vlc-player/android/build.gradle
+index dd954c2..669fdcd 100644
+--- a/node_modules/@lunarr/vlc-player/android/build.gradle
++++ b/node_modules/@lunarr/vlc-player/android/build.gradle
+@@ -46,7 +46,7 @@ dependencies {
+     implementation fileTree(dir: 'libs', include: ['*.jar'])
+     // Codegen-generated Fabric / TurboModule bindings from the ReactAndroid bridge.
+     implementation "com.facebook.react:react-android"
+-    implementation 'org.videolan.android:libvlc-all:3.7.5'
++    implementation 'org.videolan.android:libvlc-all:3.7.8'
+     implementation 'androidx.appcompat:appcompat:1.7.0'
+     implementation 'androidx.media:media:1.7.0'
+ }
 diff --git a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/NowPlayingService.kt b/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/NowPlayingService.kt
 index 39ebbf5..8b569b6 100644
 --- a/node_modules/@lunarr/vlc-player/android/src/main/java/com/lunarr/vlcplayer/NowPlayingService.kt
