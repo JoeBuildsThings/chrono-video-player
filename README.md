@@ -40,7 +40,7 @@ Chrono uses the native LibVLC engine through @lunarr/vlc-player, rather than Exp
 
 ## Privacy
 
-Chrono has no account system, ads, or analytics. Watch history and preferences are stored on the device. When you play a stream, your device connects to the host you selected. When you paste a YouTube link, Chrono contacts YouTube directly to read that video's details and streams; YouTube sees your IP address as it would in a browser. Nothing is sent anywhere else.
+Chrono has no account system, ads, or analytics. Watch history and preferences are stored on the device and are left out of Android cloud backup. When you play a stream, your device connects to the host you selected. When you paste a YouTube link, Chrono contacts YouTube directly to read that video's details and streams; YouTube sees your IP address as it would in a browser. Nothing is sent anywhere else.
 
 ## Install
 
@@ -60,12 +60,8 @@ Expo, React Native, LibVLC via @lunarr/vlc-player, Zustand, React Native Gesture
 
 ## Licensing
 
-Chrono's own source is provided under the MIT License. The VLC wrapper and bundled LibVLC engine have separate third-party license terms. Read THIRD_PARTY_NOTICES.md before redistributing builds.
+Chrono is free software under the GNU General Public License v3.0 or later. See LICENSE. The VLC wrapper, the bundled LibVLC engine and NewPipe Extractor carry their own license terms. Read THIRD_PARTY_NOTICES.md before redistributing builds.
 
 ## Author
 
 Built by JoeBuildsThings.
-
-## Licence
-
-GNU General Public License v3.0 or later. See LICENSE and THIRD_PARTY_NOTICES.md.
