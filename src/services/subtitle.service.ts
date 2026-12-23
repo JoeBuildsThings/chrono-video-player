@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { SubtitleCue, SubtitleTrack } from '../core/types';
 
 function parseTimecodeToMs(timeStr: string): number {
@@ -76,9 +76,7 @@ export const SubtitleService = {
   },
 
   async loadSubtitleFromUri(uri: string, name: string): Promise<SubtitleTrack> {
-    const content = await FileSystem.readAsStringAsync(uri, {
-      encoding: FileSystem.EncodingType.UTF8,
-    });
+    const content = await new File(uri).text();
     const track = this.parseSubtitleContent(content, name);
     return {
       ...track,
