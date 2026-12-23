@@ -21,6 +21,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Read by app.config.js: becomes versionCode and the last part of versionName.
+  CHRONO_BUILD_NUMBER: ${{ github.run_number }}
   APK_NAME: Chrono-Player-v1.0.${{ github.run_number }}.apk
 
 jobs:
@@ -31,22 +33,22 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
       - name: Setup Java JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 17
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
 
@@ -62,7 +64,7 @@ jobs:
         run: npx expo prebuild --platform android --clean --no-install
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.gradle/caches
@@ -87,7 +89,7 @@ jobs:
           PERMS=$("$BUILD_TOOLS/aapt2" dump permissions "$APK")
           echo "$PERMS"
           fail=0
-          for p in MANAGE_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_AUDIO; do
+          for p in MANAGE_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_AUDIO SYSTEM_ALERT_WINDOW; do
             if echo "$PERMS" | grep -qE "android\.permission\.$p\b"; then
               echo "::error::$p must not be declared"; fail=1
             fi
@@ -103,6 +105,10 @@ jobs:
               echo "::error::$p must be capped at maxSdkVersion 32"; fail=1
             fi
           done
+          BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
+          if ! grep -q "versionCode='${CHRONO_BUILD_NUMBER}' versionName='1.0.${CHRONO_BUILD_NUMBER}'" <<< "$BADGING"; then
+            echo "::error::APK version does not match build ${CHRONO_BUILD_NUMBER}"; fail=1
+          fi
           exit $fail
 
       - name: Sign APK with release key
@@ -131,7 +137,7 @@ jobs:
           rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Chrono-Player-APK
           path: ${{ env.APK_NAME }}
@@ -141,7 +147,7 @@ jobs:
         # main publishes the real release; a manual run from any other branch
         # publishes a pre-release so a test build has a direct download link.
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref == 'refs/heads/main' && format('v1.0.{0}', github.run_number) || format('test-{0}', github.run_number) }}
           name: ${{ github.ref == 'refs/heads/main' && format('Chrono Player v1.0.{0}', github.run_number) || format('Chrono Player test build {0}', github.run_number) }}
